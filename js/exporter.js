@@ -1,0 +1,42 @@
+// exporter.js — renders the tape through the same engine + sequencer, offline,
+// then loudness-normalizes for streaming (−14 to −16 LUFS genre target; we aim −15).
+import { Engine } from './engine.js';
+import { scheduleOffline, chordEvents, loopBeats } from './sequencer.js';
+import { playNote } from './player.js';
+import { normalizeLUFS, slowedReverb, peakOf } from './melt.js';
+export const SR = 48000;
+export async function renderTape(cfg, passes = 1, rollNotes = []) {
+  const secs = loopBeats(cfg) * (60 / cfg.bpm) * passes + 8; // + reverb tail
+  const off = new OfflineAudioContext(2, Math.ceil(secs * SR), SR);
+  const eng = new Engine(off);
+  eng.setBpm(cfg.bpm); eng.setSpace(cfg.space); eng.setMelt(cfg.melt);
+  eng.setCrackle(cfg.crackle, -28); eng.setTexture(cfg.texture, -26);
+  scheduleOffline(eng, cfg, passes, rollNotes);
+  return off.startRendering();
+}
+export async function renderSlowedTape(cfg, rate, passes = 1, rollNotes = []) {
+  const base = await renderTape(cfg, passes, rollNotes);
+  const anyCtx = new OfflineAudioContext(2, SR, SR);
+  const eng = new Engine(anyCtx); // only for its generated IRs
+  const slowed = await slowedReverb(anyCtx, base, rate, eng.irs.cathedral);
+  const norm = await normalizeLUFS(anyCtx, slowed, -15);
+  return norm.buffer;
+}
+// One chord, pads + strings + drone only, 8 s — the raw material for a granular Freeze.
+export async function freezeChordBuffer(cfg, chordIdx = 0) {
+  const off = new OfflineAudioContext(2, 8 * SR, SR);
+  const eng = new Engine(off);
+  eng.setBpm(cfg.bpm); eng.setSpace(cfg.space); eng.setMelt(cfg.melt);
+  const spb = 60 / cfg.bpm;
+  chordEvents({ ...cfg, lead: null, piano: false, pluck: false }, chordIdx, 0)
+    .forEach(e => playNote(eng, e.inst, e.midi, e.vel, 0.05 + e.beat * spb, Math.min(e.dur * spb, 7)));
+  const buf = await off.startRendering();
+  const pk = peakOf(buf); // keep the frozen cloud out of clipping
+  if (pk > 0.7) for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] *= 0.7 / pk; }
+  return buf;
+}
+export function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}

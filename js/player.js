@@ -1,0 +1,48 @@
+// player.js — dispatches notes to synth voices through per-instrument strips, builds the
+// string ensemble from layered synth beds, and runs granular clouds over the owner's own audio.
+import { SYNTHS, instDef } from './instruments.js';
+function stripFor(eng, instId) {
+  eng._strips = eng._strips || {};
+  if (!eng._strips[instId]) eng._strips[instId] = eng.strip(instDef(instId).sends);
+  return eng._strips[instId].input;
+}
+export function playNote(eng, instId, midi, vel, t, dur) {
+  const ctx = eng.ctx;
+  if (instId === 'strings') { // composite: two smeared string beds + a warm pad underneath
+    const out = stripFor(eng, 'string-bed');
+    const hs = [
+      SYNTHS['string-bed'].play(ctx, out, midi, vel * 0.6, t, dur, eng),
+      SYNTHS['string-bed'].play(ctx, out, midi, vel * 0.5, t + 0.045, dur, eng),
+      SYNTHS['warm-pad'].play(ctx, stripFor(eng, 'warm-pad'), midi, vel * 0.22, t, dur, eng),
+    ];
+    return { stop: tt => hs.forEach(h => h.stop && h.stop(tt)) };
+  }
+  return SYNTHS[instId].play(ctx, stripFor(eng, instId), midi, vel, t, dur, eng);
+}
+// Granular cloud / freeze: 80 ms grains, density ~40/s, ±10 cents jitter (blueprint numbers).
+// Works on any buffer the owner owns: his songs, his phone recordings, a frozen chord.
+export class Cloud {
+  constructor(eng, buffer, { rate = 1, gain = 0.5 } = {}) {
+    this.eng = eng; this.buf = buffer; this.rate = rate;
+    this.out = eng.ctx.createGain(); this.out.gain.value = 0;
+    this.out.connect(eng.strip({ chorus: 0.2, reverb: 0.6, delay: 0.1 }).input);
+    this.out.gain.setTargetAtTime(gain, eng.ctx.currentTime, 1.2);
+    this.playing = true; this.pos = Math.random() * Math.max(0.1, buffer.duration - 0.2);
+    const tick = () => {
+      if (!this.playing) return;
+      const c = eng.ctx, now = c.currentTime;
+      for (let i = 0; i < 4; i++) {
+        const s = c.createBufferSource(); s.buffer = buffer;
+        s.playbackRate.value = this.rate * Math.pow(2, ((Math.random() - 0.5) * 20) / 1200);
+        const g = c.createGain(), at = now + i * 0.025 + 0.02, gl = 0.09;
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.16, at + gl / 2); g.gain.linearRampToValueAtTime(0, at + gl);
+        const off = Math.min(buffer.duration - 0.12, Math.max(0, this.pos + (Math.random() - 0.5) * 0.35));
+        s.connect(g).connect(this.out); s.start(at, off, gl + 0.05);
+      }
+      this.pos += 0.028 * this.rate; if (this.pos > buffer.duration - 0.3) this.pos = 0.05;
+      this.timer = setTimeout(tick, 100);
+    };
+    tick();
+  }
+  stop() { this.playing = false; clearTimeout(this.timer); this.out.gain.setTargetAtTime(0, this.eng.ctx.currentTime, 0.5); }
+}
