@@ -1,4 +1,4 @@
-// demo.js - "Rain on the Reel", the Slowreel demo song (team tape). Schema nfx-studio/1. Also saved as teams/tape/demo.json.
+// demo.js - "Rain on the Reel", the Slowreel demo song. Schema nfx-studio/1. Also saved as demo.json.
 // A major / F# minor, 66 BPM, 32 bars (~1:56 + tail). Uses Nico's "After the Storm" twice: as a song clip on tape,
 // and as a frozen song cloud underneath everything. Night rain on the window from the first second to the last.
 //   bars 1-8   rain, a low drone, a frozen cloud of the song, the tape choir breathing in; felt piano from bar 5
@@ -89,7 +89,7 @@ const rainNotes = [note(60, 0, 125, 0.55)];   // fades out under the last chord
 export const DEMO = {
   schema: 'nfx-studio/1', id: 'demo-rain-on-the-reel', name: 'Rain on the Reel', bpm: 66, beatsPerBar: 4, key: 'A', scale: 'major', lengthBars: 32,
   loop: { on: false, startBeat: 64, endBeat: 96 },
-  credit: 'Demo by team tape (Slowreel), with "After the Storm" by Nicofoxheart',
+  credit: 'Rain on the Reel - a Slowreel demo tape, with "After the Storm" by Nicofoxheart',
   tracks: [
     track(0, 'rain', 'Night rain', 'texture', 'night-rain', {}, [clip(0, 128, rainNotes)],
       { vol: -8, space: 0.12, echo: 0 }),

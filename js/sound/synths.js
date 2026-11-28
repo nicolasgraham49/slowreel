@@ -81,9 +81,8 @@ const supersaw = {
   presets: [
     { id: 'dream-pad', name: 'Dream Pad', params: {} },
     { id: 'glass-wash', name: 'Glass Wash', params: { tone: 0.72, detune: 0.35, swell: 0.7, drift: 0.3, width: 1, release: 0.75, level: 0.85 } },
-    { id: 'night-drive', name: 'Night Drive', params: { tone: 0.3, detune: 0.6, swell: 0.2, drift: 0.55, resonance: 0.35, release: 0.35, sub: 0.35 } },
-    { id: 'garage-stab', name: 'Garage Stab', params: { tone: 0.55, detune: 0.5, swell: 0, drift: 0.15, width: 0.7, release: 0.15, level: 0.9 } },
     { id: 'frozen-choir-saw', name: 'Frozen Saws', params: { tone: 0.38, detune: 0.8, swell: 0.9, drift: 0.75, width: 1, release: 0.9, level: 0.9 } },
+    { id: 'golden-drift', name: 'Golden Drift', params: { tone: 0.42, detune: 0.55, swell: 0.8, drift: 0.5, width: 0.9, release: 0.85, sub: 0.15 } },
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
@@ -127,7 +126,7 @@ const analog = {
     { id: 'soft-poly', name: 'Soft Poly', params: {} },
     { id: 'resonant-sweep', name: 'Resonant Sweep', params: { cutoff: 0.2, resonance: 0.7, envAmt: 0.75, contour: 0.7, attack: 0.35, release: 0.6, level: 0.85 } },
     { id: 'square-keys', name: 'Square Keys', params: { osc2: 'square', cutoff: 0.5, resonance: 0.15, envAmt: 0.35, contour: 0.3, sustain: 0.4, detune: 0.2 } },
-    { id: 'dusk-brass', name: 'Dusk Brass', params: { osc2: 'fifth', cutoff: 0.3, resonance: 0.2, envAmt: 0.6, contour: 0.4, attack: 0.15, sustain: 0.75, level: 0.85 } },
+    { id: 'dusk-brass', name: 'Dusk Glow', params: { osc2: 'fifth', cutoff: 0.26, resonance: 0.15, envAmt: 0.45, contour: 0.4, attack: 0.3, sustain: 0.75, release: 0.5, level: 0.85 } },
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
@@ -305,7 +304,7 @@ const synthpluck = {
     ENUM('wave', 'Source', PWAVES, 'saw'), P('detune', 'Detune', 0, 1, 0.25), P('level', 'Level', 0, 1.5, 1)],
   macros: ['bright', 'decay', 'body', 'width'],
   presets: [
-    { id: 'garage-pluck', name: 'Garage Pluck', params: {} },
+    { id: 'garage-pluck', name: 'Meadow Pluck', params: {} },
     { id: 'glass-string', name: 'Glass String', params: { wave: 'string', bright: 0.75, decay: 0.5, body: 0.2, width: 0.5, level: 0.9 } },
     { id: 'soft-harp-synth', name: 'Soft Harp', params: { wave: 'string', bright: 0.3, decay: 0.75, body: 0.35, width: 0.3 } },
     { id: 'square-pluck', name: 'Square Pluck', params: { wave: 'square', bright: 0.4, decay: 0.25, body: 0.55, width: 0.6, detune: 0.1, level: 0.85 } },
@@ -358,7 +357,6 @@ const voxpad = {
   presets: [
     { id: 'ooh-choir', name: 'Ooh Choir', params: { vowel: 0 } },
     { id: 'aah-choir', name: 'Aah Choir', params: { vowel: 0.66, motion: 0.2, breath: 0.2, swell: 0.6 } },
-    { id: 'vocal-chop', name: 'Vocal Chop', params: { vowel: 0.55, motion: 0.55, breath: 0.15, swell: 0.02, ensemble: 0.25, formant: 0.25, release: 0.12, level: 1.1 } },
     { id: 'breathy-vox', name: 'Breathy Vox', params: { vowel: 0.3, motion: 0.35, breath: 0.7, swell: 0.45, formant: 0.15, ensemble: 0.4 } },
     { id: 'angel-air', name: 'Angel Air', params: { vowel: 0.9, motion: 0.4, breath: 0.4, swell: 0.8, formant: 0.45, ensemble: 0.85, release: 0.8, level: 0.9 } },
   ],

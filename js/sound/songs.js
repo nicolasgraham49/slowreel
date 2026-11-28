@@ -9,7 +9,6 @@ export const SONGS = [
   { id: 'hopeful-romantic', title: 'Hopeful Romantic', duration: 83.4 },
   { id: 'i-am-with-you-always', title: 'I Am With You Always', duration: 262.3 },
   { id: 'ill-never-leave-you', title: "I'll Never Leave You", duration: 130.6 },
-  { id: 'ill-never-leave-you-nightcore', title: "I'll Never Leave You (Nightcore)", duration: 134.3 },
   { id: 'infinite-love', title: 'Infinite Love', duration: 85.5 },
   { id: 'nature-of-love', title: 'Nature of Love', duration: 63.5 },
   { id: 'sleepy-rain', title: 'Sleepy Rain', duration: 52.3 },

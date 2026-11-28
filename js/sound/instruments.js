@@ -11,6 +11,9 @@ import { DRUM_INSTRUMENTS, DRUMS, DRUM_MAP } from './drums.js?v=11';
 import { SAMPLER } from './sampler.js?v=11';
 import { VOCALS } from './vocals.js?v=11';
 import { WORLD_SOUNDS } from './worldsounds.js?v=11';
+import { PIANOS } from './pianos.js?v=11';
+import { DREAM_PADS } from './pads.js?v=11';
+import { DREAM_SYNTHS } from './dreamsynths.js?v=11';
 
 const P = (id, name, min, max, def, extra = {}) => ({ id, name, min, max, default: def, unit: '', ...extra });
 const ENUM = (id, name, options, def) => ({ id, name, min: 0, max: options.length - 1, default: def, unit: '', type: 'enum', options });
@@ -76,13 +79,14 @@ const vel2amp = v => Math.pow(clamp(v, 0, 1), 1.4);
 const felt = {
   id: 'felt', name: 'Felt Piano', kind: 'synth', maxVoices: 14,
   params: [P('felt', 'Felt', 0, 1, 0.65), P('sustain', 'Sustain', 0, 1, 0.55), P('hammer', 'Hammer', 0, 1, 0.4), P('wobble', 'Wobble', 0, 1, 0.25),
-    P('toy', 'Toy tines', 0, 1, 0), P('detune', 'Detune', 0, 1, 0.5), P('level', 'Level', 0, 1.5, 1)],
+    P('toy', 'Toy tines', 0, 1, 0), P('detune', 'Detune', 0, 1, 0.5), P('pedal', 'Pedal', 0, 1, 0.35), P('level', 'Level', 0, 1.5, 1)],
   macros: ['felt', 'sustain', 'hammer', 'wobble'],
   presets: [
     { id: 'felt-upright', name: 'Felt Upright', params: {} },
     { id: 'toy-piano', name: 'Toy Piano', params: { felt: 0.2, sustain: 0.3, hammer: 0.25, wobble: 0.35, toy: 0.85, detune: 0.3, level: 0.8 } },
     { id: 'muted-keys', name: 'Muted Keys', params: { felt: 0.95, sustain: 0.2, hammer: 0.6, wobble: 0.15, detune: 0.4, level: 1.2 } },
     { id: 'worn-upright', name: 'Worn Upright', params: { felt: 0.45, sustain: 0.75, hammer: 0.35, wobble: 0.7, detune: 1 } },
+    { id: 'golden-hour-felt', name: 'Golden Hour', params: { felt: 0.6, sustain: 0.7, hammer: 0.3, wobble: 0.35, detune: 0.5, pedal: 0.6 } },
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), ks = keyScale(midi), a = vel2amp(vel);
@@ -112,8 +116,17 @@ const felt = {
       v.amps.push(hg.gain);
       v.stereo(); v.transient(n, t + 0.002 + 0.012 * 12);
     }
+    // [Golden Hour] pedal down: the other strings answer quietly (sympathetic 2nd/3rd partials that ring
+    // long past the note) and the damper release stretches, so chords melt into each other.
+    if (p.pedal > 0.01) {
+      const sg = v.gain(0); sg.connect(amp);
+      for (const [r, lv] of [[2, 0.05], [3.01, 0.028]]) {
+        const s = v.osc('sine', f * r, t), g = v.gain(lv * p.pedal * (0.5 + vel * 0.5)); s.connect(g); g.connect(sg);
+      }
+      sg.gain.setValueAtTime(1, t); sg.gain.setTargetAtTime(0, t + 0.1, (1.2 + p.sustain * 2.5) * ks);
+    }
     v.wobble([A, B], p.wobble * 9, t);
-    v.rel = 0.22 + p.felt * 0.25 + (p.sustain > 0.85 ? 1.5 : 0);
+    v.rel = 0.22 + p.felt * 0.25 + p.pedal * 1.1 + (p.sustain > 0.85 ? 1.5 : 0);
     v.stop(t + at + 0.25 + sus * 3.2);     // natural end even if no note-off comes
     return v;
   },
@@ -175,22 +188,35 @@ const strings = {
     { id: 'solo-cello', name: 'Solo Cello', params: { bow: 0.35, bright: 0.45, vibrato: 0.55, ensemble: 0.1, solo: 1, level: 1.15 } },
     { id: 'slow-section', name: 'Slow Section', params: { bow: 0.9, bright: 0.25, vibrato: 0.15, ensemble: 0.6 } },
     { id: 'glass-bow', name: 'Glass Bow', params: { bow: 0.75, bright: 0.3, vibrato: 0.1, ensemble: 0.3, glass: 1, level: 1.1 } },
+    { id: 'golden-hour-strings', name: 'Golden Hour Strings', params: { bow: 0.65, bright: 0.38, vibrato: 0.3, ensemble: 0.9, level: 1.05 } },
+    { id: 'first-light-strings', name: 'First Light Strings', params: { bow: 0.8, bright: 0.3, vibrato: 0.22, ensemble: 0.7, level: 1.05 } },
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const n = p.solo >= 0.5 ? 1 : 3, spread = 3 + p.ensemble * 13;
+    // [Golden Hour] a real section: five bowed voices (one when solo), each detuned a few cents apart and
+    // spread gently across the stereo field, so a chord blooms instead of sitting in the middle.
+    const n = p.solo >= 0.5 ? 1 : 5, spread = 3 + p.ensemble * 13;
     const oscs = [];
     const lp = v.filter('lowpass', 400, 0.6), shelf = v.filter('highshelf', 3200, 0.7); shelf.gain.value = -9;
     const body = v.filter('peaking', 420, 1.2); body.gain.value = p.solo >= 0.5 ? 4 : 2;
     const amp = v.gain(0); v.amps.push(amp.gain);
     for (let i = 0; i < n; i++) {
       const o = v.osc(p.glass >= 0.5 ? 'triangle' : 'sawtooth', f, t);
-      o.detune.value = n === 1 ? 0 : (i - 1) * spread + rand(-2, 2);
-      const g = v.gain(1 / Math.sqrt(n)); o.connect(g); g.connect(lp); oscs.push(o);
+      o.detune.value = n === 1 ? 0 : (i - (n - 1) / 2) * (spread / 2) + rand(-2, 2);
+      const g = v.gain(1 / Math.sqrt(n));
+      if (n > 1 && !env.light) { const pn = v.node(ctx.createStereoPanner()); pn.pan.value = (i / (n - 1) - 0.5) * 0.55 * (0.4 + p.ensemble * 0.6); o.connect(g); g.connect(pn); pn.connect(lp); }
+      else { o.connect(g); g.connect(lp); }
+      oscs.push(o);
+    }
+    // [Golden Hour] chorus drift: the whole section breathes a few cents sharp and flat, very slowly,
+    // like players who are alive. Skipped in Light mode (one more LFO per voice).
+    if (n > 1 && p.ensemble > 0.05 && !env.light) {
+      const dl = v.osc('sine', rand(0.05, 0.09), t), dg = v.gain(p.ensemble * 4.5);
+      dl.connect(dg); oscs.forEach(o => dg.connect(o.detune));
     }
     if (p.glass >= 0.5) { const s = v.osc('sine', f * 2, t), g = v.gain(0.35); s.connect(g); g.connect(lp); oscs.push(s); }
     lp.connect(body); body.connect(shelf); shelf.connect(amp); amp.connect(v.out);
-    const at = 0.06 + p.bow * p.bow * 2.6, cut = clamp(f * (1.6 + p.bright * 6) + 250, 300, 8000);
+    const at = 0.06 + p.bow * p.bow * 3.2, cut = clamp(f * (1.6 + p.bright * 6) + 250, 300, 8000);
     lp.frequency.value = cut * 0.45; lp.frequency.setValueAtTime(cut * 0.45, t); lp.frequency.setTargetAtTime(cut, t, at * 0.6 + 0.02);
     const pk = a * 0.14 * p.level;
     amp.gain.setValueAtTime(0, t); amp.gain.setTargetAtTime(pk, t, at / 2.2 + 0.005);
@@ -466,6 +492,19 @@ for (const d of [...SYNTHS, ...DRUM_INSTRUMENTS, SAMPLER]) { d.region = d.region
 // [Slowreel upgrade] Worlds pack (js/sound/worldsounds.js): void drone, glass keys, water drops, abyss pad, dusty keys,
 // canopy - the sounds the new Worlds and the Endless River are built from.
 for (const d of WORLD_SOUNDS) { d.region = d.region || 'Worlds'; if (!INSTRUMENT_MAP[d.id]) { INSTRUMENTS.push(d); INSTRUMENT_MAP[d.id] = d; } }
+
+// [Golden Hour renovation] The crown jewels and their court: the Grand Piano (pianos.js, core group, next to the
+// Felt Piano and the Bowed Strings), the dream pad roster (pads.js) and the dreamy synth voices (dreamsynths.js).
+for (const d of PIANOS) { d.region = d.region || ''; if (!INSTRUMENT_MAP[d.id]) { INSTRUMENTS.push(d); INSTRUMENT_MAP[d.id] = d; } }
+for (const d of DREAM_PADS) { d.region = d.region || 'Pads'; if (!INSTRUMENT_MAP[d.id]) { INSTRUMENTS.push(d); INSTRUMENT_MAP[d.id] = d; } }
+for (const d of DREAM_SYNTHS) { d.region = d.region || 'Pads & Synths'; if (!INSTRUMENT_MAP[d.id]) { INSTRUMENTS.push(d); INSTRUMENT_MAP[d.id] = d; } }
+
+// [Golden Hour renovation] Dreamy ambient only. These leave the picker (INSTRUMENTS is what the UI offers);
+// they stay in INSTRUMENT_MAP, so tapes Nico already made with them still play exactly as they did.
+//   drums (Drum Machine: phonk / future-garage kits), bass808, synthbass (reese / acid voices),
+//   lead (Synth Lead), vocalchops, chop (Chop Sampler), shamisen (bright, percussive, all attack).
+const RETIRED = new Set(['drums', 'bass808', 'synthbass', 'lead', 'vocalchops', 'chop', 'shamisen']);
+for (let i = INSTRUMENTS.length - 1; i >= 0; i--) if (RETIRED.has(INSTRUMENTS[i].id)) { INSTRUMENTS[i].retired = true; INSTRUMENTS.splice(i, 1); }
 
 /** Full parameter values for an instrument: defaults <- preset <- overrides. */
 export function resolveParams(id, presetId, overrides = {}) {
