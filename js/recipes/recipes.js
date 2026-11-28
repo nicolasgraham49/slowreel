@@ -107,7 +107,7 @@ function project(r, o) {
     bpm: r.bpm, beatsPerBar: 4, key: r.key, scale: r.scale,
     lengthBars: o.bars,
     loop: { on: false, startBeat: 0, endBeat: o.bars * 4 },
-    credit: `Recipe "${r.title}" by team tape (Slowreel)`,
+    credit: `Recipe "${r.title}" - a Slowreel recipe`,
     recipe: r.id,
     tracks: o.tracks.map(track),
     buses: {
@@ -411,7 +411,7 @@ export const RECIPES = [
     steps: [
       'The Ryukyu scale (C E F G B) comes from Okinawa. It skips D and A, which gives island songs their sunny, swaying sound.',
       'The pad changes chord every 2 bars and ends on G7 (G B F) leading back to Cmaj7: a cadence makes the loop feel like it comes home.',
-      'The shamisen plays short, bouncy notes. Plucked instruments die away fast, so they can play more notes than a flute without crowding.',
+      'The koto plays short, bright notes. Plucked instruments die away fast, so they can play more notes than a flute without crowding.',
       'The taiko plays one big hit and two small ones per bar from bar 5, all soft. Even a festival drum can be ambient if you keep its velocity low (0.2-0.45).',
       'Ocean and wind chimes are the "place". Remove them and you have a song; add them back and you are on the beach.',
     ],
@@ -423,7 +423,7 @@ export const RECIPES = [
         clips: [clip(0, 16, [held('C4', 0, 63.5, 0.5)])] },
       { id: 'pad', name: 'Sunset pad', inst: 'tapepad', preset: 'warm-pad', params: { warmth: 0.6, swell: 0.6, air: 0.25 }, vol: -3, space: 0.45,
         clips: [clip(0, 16, chords(['C3 G3 B3 E4', 'F2 C3 G3 E4', 'E3 G3 B3 E4', 'G2 F3 B3 E4', 'C3 G3 B3 E4', 'F2 C3 G3 E4', 'E3 G3 B3 E4', 'G2 F3 B3 E4'], { beats: 8, v: 0.34, strum: 0.1 }))] },
-      { id: 'shamisen', name: 'Shamisen', inst: 'shamisen', preset: 'sanshin', vol: 0, pan: -0.15, space: 0.3, echo: 0.15,
+      { id: 'shamisen', name: 'Koto', inst: 'koto', preset: 'snow-koto', vol: 0, pan: -0.15, space: 0.3, echo: 0.15,
         clips: [clip(0, 16, line('-:8 ' +
           'C5:1 E5:1 F5:1 G5:1 B5:2 G5:1 F5:1 E5:2 C5:2 -:4 ' +
           'G4:1 B4:1 C5:2 E5:1 C5:1 B4:2 G4:4 -:4 ' +
