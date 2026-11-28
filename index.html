@@ -22,6 +22,7 @@
       <button class="key primary" id="btn-river">▶ Endless River</button>
       <button class="key" id="btn-tape">▶ Play my tape</button>
       <button class="key" id="btn-stop">■ Stop</button>
+      <button class="key rec" id="btn-rec" aria-pressed="false">● Record</button>
       <div class="meter" title="Output level"><i id="meter-fill"></i></div>
     </div>
     <div class="views">
@@ -108,7 +109,8 @@
       <div class="row">
         <label>Draw with <select id="sel-roll-inst"><option value="violin-lead">Violin Lead</option><option value="soft-keys">Soft Keys</option><option value="dream-pluck">Dream Pluck</option></select></label>
         <button class="key sm" id="btn-clear-roll">Clear roll</button>
-        <span class="note">Click a cell to place a note (Shift-click = long). Click again to remove. Your notes ride over the tape when you press “Play my tape”.</span>
+        <button class="key sm rec" id="btn-rec-roll" aria-pressed="false">● Record</button>
+        <span class="note">Click a cell to place a note (Shift-click = long). Click again to remove. Your notes ride over the tape when you press “Play my tape”. Or press ● Record and play your QWERTY keys while the tape runs — what you play is captured here, in key, as you play it.</span>
       </div>
       <div class="rollwrap"><canvas id="roll"></canvas></div>
     </section>

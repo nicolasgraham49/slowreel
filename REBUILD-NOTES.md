@@ -82,6 +82,47 @@ or generated noise (crackle/hiss/textures/IRs are procedural — no recordings).
 - Screenshots in `shots/`: 01 simple landing, 02 studio workbench (settings + instrument list
   + roll), 03 studio with Warm Dust, 04 Night Rain world selected, 05 phone gate.
 
+## Update — live Record button (added after the owner's first live session)
+
+The owner's first hands-on gap: QWERTY playing was live-only — nothing captured it. There is
+now a **● Record** button in the header transport (visible in both views) and a second one in
+the piano-roll card; both show the same state (idle "● Record" → pulsing red
+"● Recording — play your keys").
+
+- Pressing Record with nothing playing starts "Play my tape" so there is always a clock;
+  if a driver is already running (tape or River) it captures against that clock instead.
+- While recording, every QWERTY note is written into `rollModel.notes` as it is played:
+  `step` from the driver's live position — a new `Driver.nowBeat()` interpolates fractional
+  beats from the audio clock (`(ctx.currentTime − startTime) / spb`) — quantized to the 16th
+  grid and wrapped within the pass (`mod loopBeats × 4`); `len` is the held duration in steps
+  (keyup − keydown, minimum 1); `inst` is the selected instrument at note start; `midi` is the
+  exact scale-locked note played. The note appears in the roll at keydown and grows live
+  (a 100 ms tick updates held lengths and redraws). Re-recording the same step+midi+inst
+  replaces the old note instead of duplicating it.
+- Capture ends cleanly — closing any held note — when Record is toggled off, when playback
+  is stopped (`stopAll` finishes capture first), or when the tape ends on its own (the tick
+  notices the driver is no longer playing). Nothing else changed: no new audio files, phone
+  gate, instruments, Melt and Worlds untouched.
+- Downstream is automatic, as designed: captured notes are ordinary roll notes, so
+  "Play my tape" replays them and the WAV/MP3/Slowed exports include them.
+
+Verification (headless Chromium, local static server — 21/21 checks passed):
+
+- Boot console-clean; Record auto-starts the tape; both buttons show the recording state.
+- Real dispatched keydown/keyup at known holds (First Light, 62 BPM): 'a' held ~0.7 s →
+  `{step 1, midi 60, len 2, inst 'violin-lead'}`; 's' held ~0.35 s → `{step 3, midi 64, len 2}`;
+  steps increase with time, lengths quantize from hold time, every midi in the world scale.
+- `passEvents` output contains each recorded note at `beat = step/4`, `dur = len/4`.
+- Exports: full tape render with the recorded notes completes (69.9 s); a layers-off render
+  containing *only* the recorded notes peaks at 0.765 — the notes themselves are in the render,
+  not just carried along.
+- Toggle-off via either button, re-arm, ■ Stop, and the tape ending by itself (fast config:
+  100 BPM, 2-bar chords) each end the capture with state clean.
+- Phone gate re-verified under Android emulation (390×844, touch): `pc-only` set, gate shown,
+  studio hidden and never booted, no page errors.
+- Screenshot `shots/06-record-button.png`: recording state in both buttons, three captured
+  Violin Lead notes in the roll, the third still growing under the playhead.
+
 ## Honest limits
 
 - **Audio quality is verified by measurement, not by ear.** Nobody has listened to this build.
