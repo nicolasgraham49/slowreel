@@ -1,0 +1,100 @@
+# Slowreel — from-scratch rebuild (staging, NOT published)
+
+Built 2026-11-28 in `~/workspace/slowreel-rebuild/` from the research report
+(`~/workspace/research_notes/ambient-production-research-20261128-2201/report.md`, Parts 4–5).
+The live site and both other Slowreel copies were never touched.
+
+## No third-party samples — owner's decision (and a deletion record)
+
+Mid-build, the owner directed: **no third-party samples of any kind, ever** — his distributor
+already flagged his single once over non-exclusive content, and he will not carry sample risk
+in his catalog. An earlier draft of this build had downloaded University of Iowa MIS recordings
+(public, "without restrictions") and processed a piano/violin/viola/cello set into `samples/`.
+**All of it was deleted from the staging directory** (and the raw downloads deleted from /tmp)
+before anything shipped. Sonatina/VSCO2 were never successfully downloaded (the SSO host is
+unreachable from this sandbox; a VSCO2 git route was abandoned). There is no CREDITS file for
+external libraries because there are none: **the only audio files in this build are the owner's
+own 8 songs** in `audio/`, carried over from the current Slowreel. Everything else is synthesis
+or generated noise (crackle/hiss/textures/IRs are procedural — no recordings).
+
+## What was built
+
+- **Instruments — 100% synthesis at the report's parameters** (`js/instruments.js`):
+  Warm Pad (3 saws ±12c + sine sub, LP 1.4 kHz, filter LFO 0.07 Hz, A 2.5 s / R 4 s),
+  Dark Pad (LP 800 Hz, A 4 s / R 6 s), **Soft Keys** — the blueprint's felt-piano *approximation*
+  (triangle+sine, velocity→LP 1.2–3 kHz, 400 Hz mechanical thunk; named honestly, never claimed
+  to be a real felt piano), Dream Pluck (sine + −18 dB octave, LP sweep 4 k→800 Hz, dotted-⅛
+  feedback delay), Sub Drone, **String Bed** (4 detuned saws/note, delayed per-voice vibrato,
+  LP 1.6 kHz, slow swell — layered ×2 + pad underneath as the "strings" ensemble), and
+  **Violin Lead** (saw + formant peak, vibrato **5.5 Hz, ±20 cents, 300 ms delayed onset ramped
+  in**, AM at the vibrato rate per the JASA finding).
+- **The fixed effects rack** (`js/engine.js`), in blueprint order: wow (0.55 Hz) + flutter
+  (5.3 Hz) + random drift on a shared detune bus → tanh saturation → "Age" low-pass (9 kHz) →
+  chorus → dotted-eighth feedback delay (fb 0.38, LP 2 kHz in the loop) → convolver reverb with
+  **procedurally generated IRs** (Room 1.8 s / Hall 4.5 s / Cathedral 7 s, pre-delay 40 ms,
+  return HP 250 Hz / LP 7 kHz) → generated vinyl crackle (−28/−30 dB, toggle) → compressor
+  (−18 dB, 2:1) → master. **Melt macro**: one slider drives wow depth →±20c, Age →~5 kHz,
+  reverb up, saturation up.
+- **The melting engine on his OWN material** (`js/melt.js`, `js/player.js`): granular clouds
+  (80 ms grains, ~40/s, ±10c jitter) over any of his songs or imported recordings;
+  **PaulStretch-lite** 4× stretch (90 ms Hann grains, position jitter); **reverse-reverb**
+  ("Reverse swell": reverse → cathedral convolver → reverse, as a downloadable render);
+  **Slowed + Reverb export** (varispeed 0.92 / 0.84 / 0.5 + cathedral reverb); **Freeze** —
+  renders the current chord and turns it into a granular cloud. A prominent **"Your sounds"**
+  import lets him melt phone recordings of piano/guitar/voice/room — his recordings are the
+  only samples this studio will ever use.
+- **Worlds (7)** rebuilt on the research: First Light, Snowfall Drift, Night Rain, Warm Dust,
+  Underwater, Bright Shimmer, Ocean — Dorian/minor gravity, 60–76 BPM, the blueprint's
+  progression library (snowfall loop, i–♭VI–♭VII, Imaj7–IVmaj7, Lydian I–II…), genre voicing
+  (pedal root, 7th/9th on top). **Endless River** = endless generative passes with fresh seeds;
+  **Play my tape** = one pass plus his piano-roll notes.
+- **Piano roll**: scale-locked (only in-key rows exist), click to add/remove, Shift-click = long
+  note, three drawing instruments, live playhead.
+- **Exports**: WAV and MP3 (vendored lamejs) of the tape, normalized to **−15 LUFS**
+  (BS.1770 K-weighted measurement in `melt.js`; genre target −14 to −16), Slowed+Reverb WAV,
+  and a **music-video export** (canvas Golden-Hour scene + fox heart, recorded live via
+  MediaRecorder to .webm while the tape plays once).
+- **Simpler surface**: the landing page is Worlds → Melt → Your Sounds → Songs → Export.
+  Depth (tape settings, layers, instruments, roll) lives one tap away in "Studio".
+- **Golden Hour identity** kept: cream/gold/rose, "by nicofoxheart", fox mark.
+- **Phone gate copied from the live build**: same detection (coarse pointer + min screen
+  dimension < 600, `?device=phone|pc` override), same behavior — `html.pc-only` hides the
+  studio, shows the calm "Slowreel is made for your computer." screen with resting reels, and
+  **no AudioContext is ever created** on a phone.
+
+## Verification (headless Chromium, local static server — measurements, not ears)
+
+- **Boot: console-clean** on desktop and studio views (no page errors; a favicon 404 found
+  during testing was fixed with an inline icon).
+- **Every instrument renders audio** (offline render through the full rack, single note C4):
+  Warm Pad peak 0.79 / RMS 0.20 · Dark Pad 0.64 / 0.14 · Soft Keys 1.18 / 0.28 · Dream Pluck
+  0.66 / 0.15 · Sub Drone 0.69 / 0.34 · String Bed 0.67 / 0.15 · Violin Lead 1.02 / 0.25.
+  (Two gain-staging bugs were found and fixed during testing: FX buses were double-fed from
+  the master, and generated IRs were ~30× too hot. Peaks above are after the fix.)
+- **Realtime River**: played 7 s live; output meter RMS up to 0.47, peak 0.96 — no clipping.
+- **Exports**: tape render (First Light, 1-bar chords) 23.5 s; normalized copy measures
+  **−15.0 LUFS**, peak 0.405; WAV 4.5 MB and MP3 470 KB produced. Slowed (0.84×) render 36 s,
+  −14.98 LUFS. Stretch of "Ballet of Life" (135.3 s) at 4× → 541.4 s. Reverse-reverb render
+  completes at full length. Freeze-chord buffer renders and is peak-tamed to ≤0.7.
+- **Piano roll**: canvas renders (3328×360), click-to-add works.
+- **Phone gate**: verified under real device emulation (Android UA, touch, 390×844):
+  `pc-only` class set, studio hidden, gate title shown, no engine start.
+- Screenshots in `shots/`: 01 simple landing, 02 studio workbench (settings + instrument list
+  + roll), 03 studio with Warm Dust, 04 Night Rain world selected, 05 phone gate.
+
+## Honest limits
+
+- **Audio quality is verified by measurement, not by ear.** Nobody has listened to this build.
+  Whether the synth instruments *feel* like the reference artists is a judgment only the owner
+  can make — and the research itself is clear that synthesis approximates, never equals,
+  recorded felt piano and real strings. That gap is exactly why the melting engine and
+  "Your sounds" exist: his own recordings, melted, are the real thing.
+- Shimmer reverb uses the blueprint's "ship first" option (octave-layered plucks/pads), not a
+  true granular pitch-shift feedback delay.
+- LUFS uses the 48 kHz BS.1770 coefficients and a simplified relative gate — accurate to
+  ~±0.3 LU for this material, not a certified meter.
+- The music-video export is a live one-pass capture (MediaRecorder .webm), so its length is
+  one progression pass and its quality is the browser's realtime encoding.
+- Textures (rain/room/leaves/wind) and crackle are generated noise, not field recordings —
+  license-clean by construction, less literal than real rain.
+- The piano-roll grid spans 4 chords × chord length; longer forms come from the River, not the roll.
