@@ -1,33 +1,40 @@
 # Slowreel - design
 
 ## The idea
-**Slowreel is an ambient tape machine you could hold, playing in a dark room at night ("Midnight tape").** One instrument,
-built like high-end studio gear: a charcoal / ink-blue anodized chassis, graphite keycaps, brushed-metal knobs with skirts
-and amber indicator lines, an amber-backlit VU meter, and a reel-to-reel transport behind smoked glass. Everything you
-*touch* is graphite and matte; everything that *shows the sound* (amber LCD counter, deck, VU, song cloud, song waveform)
-sits behind darker smoked glass. Light is the accent: what is on or selected glows warm amber (lit keys, the playhead, LEDs),
-nothing else shouts. Calm, deep, readable.
+**Slowreel is nicofoxheart's dreamy ambient tape studio, sitting in golden-hour light ("Golden Hour").** One instrument,
+built like a beloved tape machine on a desk at dusk: a warm cream chassis, ivory keycaps, brushed-gold knobs, an amber
+VU meter glowing like the sun is still in it, and a reel-to-reel transport behind deep dusk-brown glass. Everything you
+*touch* is warm ivory and matte; everything that *shows the sound* (amber LCD counter, deck, VU, song cloud, song
+waveform) sits behind dusk glass. Light is the accent: what is on or selected glows golden (lit keys, the playhead, LEDs),
+nothing else shouts. Soft, rounded, calm, light. (This era replaced the dark charcoal "Midnight tape" gear look in the
+Golden Hour renovation — see RENOVATION-NOTES.md.)
 
-Name: **Slowreel** (model line "SR-8 ambient tape studio"), because ambient music is tape running slowly and nothing is rushed.
+Name: **Slowreel** (model line "Golden Hour · dreamy ambient studio, by nicofoxheart"), because ambient music is tape
+running slowly and nothing is rushed.
 
 ## Tokens (css/studio.css `:root`)
-- Surfaces (dark, `color-scheme: dark`): `--room #090B0E` (the dark room, with a faint amber lamp glow top-left and an
-  ink-blue bounce bottom-right), `--chassis`, `--panel #141920`, `--panel-hi #1A2028`, `--well`, lanes `--lane`/`--lane-alt`.
-  Seams are light hairlines (`--seam`, `--seam-strong`), shadows are black.
-- Ink (warm paper under lamplight): `--ink #EFE7D9`, `--ink-2`, `--ink-3 #9A9387`, `--ink-4 #80868F` (all >= 4.5:1 on panels).
-- Glass: `--glass #05070A`, `--glass-ink #F4E6CC`, `--glass-dim`; `--lcd #FFB54A` amber LCD digits with a soft glow.
-- Keycaps: `--key-top/--key-bot` graphite; the selected / on state is "lit": `--key-lit-top/-bot`, `--key-lit-ink #FFD38F`,
-  `--key-lit-shadow` (amber edge + glow). Clip and recipe strips are the track colour mixed 50% into ink with light text.
-- Signal colours (keycaps, LEDs, knob arcs): `--signal #F0622A` (VU orange: play/record/export/peak), `--amber #F5A524`
-  (default knob arc, progress, lit state), `--cobalt #7C9CF4` (Space reverb, focus ring), `--saffron #F4B03A` (loop, Echo,
-  song-cloud glow), `--leaf #3FBF88` (on/saved).
-- The 3D header (js/ui3d/scene3d.js) uses the same palette: charcoal slab with a little metalness, a near-black niche,
-  walnut desk, brushed-metal reels, cool moonlight key light, and a strong warm desk lamp + amber VU as the light sources.
+- Surfaces (light, `color-scheme: light`): `--room #F1E3C8` (the sunlit room: dawn radial gradients — gold top-left,
+  soft rose bottom-right — over cream), `--chassis #FBF5E8`, `--panel #FAF2E1`, `--panel-hi #FFF9EE`, `--well #EFDFC0`,
+  lanes `--lane`/`--lane-alt`. Seams are warm hairlines (`--seam`, `--seam-strong`, rgba(146,104,52,…)), shadows are
+  warm brown, never black.
+- Ink (warm deep browns on cream): `--ink #41301D`, `--ink-2 #685136`, `--ink-3 #7A5F43`, `--ink-4 #8A6B4C`.
+- Glass: `--glass #33241A` (deep amber-brown dusk glass), `--glass-2 #3E2C1E`, `--glass-ink #F7E8CE`, `--glass-dim`;
+  `--lcd #FFC06A` amber LCD digits with a soft glow.
+- Keycaps: `--key-top/--key-bot` warm ivory; the selected / on state is "lit": `--key-lit-top #FFE3AE`/`-bot #FFD38A`,
+  `--key-lit-ink #7A4A12`, `--key-lit-shadow` (golden edge + glow). "Dark" keys are dusk brown, not black. Clip and
+  recipe strips are the track colour deepened into warm brown with cream text; clip bodies are the track colour
+  washed into cream.
+- Signal colours (keycaps, LEDs, knob arcs): `--signal #DE5833` (coral: play/record/export/peak), `--amber #E79A2E`
+  (default knob arc, progress, lit state), `--cobalt #5F83AD` (dusk blue: Space reverb, focus ring), `--saffron #EFAF33`
+  (loop, Echo, song-cloud glow), `--leaf #4E9A5F` (on/saved).
+- The 3D header (js/ui3d/scene3d.js) uses the same palette: a warm cream clay slab, a dusk-brown niche, walnut desk,
+  brushed-brass reels, warm sunlight key light with a soft rose fill, and the amber desk lamp + VU as light sources.
 - Track colours: 8 inks in `sample-project.js` `TRACK_COLORS`; each track's colour runs through its head chip, clips, notes,
   meter, mixer strip and keyboard.
 - Type: Archivo (wide-ish grotesk, 600-800 for names, uppercase tracked 10px labels) + IBM Plex Mono for every number.
   Fallbacks: Helvetica Neue / Arial and ui-monospace (Google Fonts are blocked in this container, so screenshots use fallbacks).
-- Space 4/8/12/16/24; radii key 7, panel 10, chassis 16. Key shadow is one top highlight + one bottom lip; pressed keys sink 1px.
+- Space 4/8/12/16/24; radii key 10, panel 14, chassis 20 (rounder than the gear era). Key shadow is one top highlight +
+  one warm bottom lip; pressed keys sink 1px.
 - Motion: `--ease cubic-bezier(.2,.7,.2,1)`, 80 ms key travel, slow reels, needle ballistics (VU 300 ms, peak hold).
   `prefers-reduced-motion` turns transitions off.
 
@@ -44,12 +51,12 @@ Phone (<760px): "Slowreel pocket" - deck window, big transport, Listen (track on
 - **Knob** (`controls.js knob`): skirt with 28 grip lines, light cap with indicator line, 270-degree value arc in the knob's
   signal colour (bipolar knobs grow from centre), tick ring, name + mono value. Drag up/right, Shift = fine, wheel,
   arrows/PageUp/Home/End, Delete or double-click = default. role=slider with aria-valuetext.
-- **Fader**: dark fader cap with a white line on a recessed groove, dB ticks; drag, wheel, arrows. **Meter**: 26-segment LED
+- **Fader**: brushed-gold fader cap with a white line on a warm recessed groove, dB ticks; drag, wheel, arrows. **Meter**: 26-segment LED
   ladder green/saffron/vermilion with peak hold.
 - **Keycaps**: light (default), dark (selected tab, play), signal (rec, export), with an LED dot for on/off states.
 - **Clip**: tinted body + solid colour top strip with the name; note clips draw a mini roll, song clips draw the real
   section of the song's waveform (from the peaks) with fades and gain. **Song Cloud** clips glow (warm radial body, soft halo).
-- **Song Cloud window** (graft from Lamplit/Daylong): dark glass with the song's waveform; the area around the grain position
+- **Song Cloud window** (graft from Lamplit/Daylong): dusk glass with the song's waveform; the area around the grain position
   lights up warm, sparks drift up while it sounds, "FROZEN" when Freeze is on. Click/drag or arrows to move the position.
 - **Cartridges**: the instrument picker is a grid of keycaps with a colour swatch; presets are a column of keys.
 - **Effects** are units in a rack, left to right in signal order, each with an On LED key, move-earlier and remove;

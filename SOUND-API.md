@@ -1,4 +1,4 @@
-# Slowreel sound engine (team tape)
+# Slowreel sound engine
 
 Warm, analog, slow: felt and toy pianos, a music box, bowed strings, a tape choir, drones, plucks, night rain on the window,
 and Nico's own songs as a granular cloud and as clips on worn tape. Everything goes through tape (wow, flutter, saturation),
@@ -157,3 +157,32 @@ max 29 voices / 40 grains / ~540 nodes, tail falls ~7 dB/s to silence; below 40 
 - A song that is not yet decoded is skipped for that clip start (load() awaits the project's songs, so this only happens
   if a song is chosen while playing).
 - Hidden tabs: the scheduler looks 1.2 s ahead so playback survives timer throttling.
+
+## Golden Hour renovation addendum (dreamy-ambient-only era)
+
+New instruments (all pure Web Audio, imported and registered in `js/sound/instruments.js`):
+
+- `grand` — **Grand Piano** (`js/sound/pianos.js`): two unison strings detuned ±~2 cents, velocity-driven
+  brightness (lowpass + partial lift), a felt layer, pedal sympathetic resonance (2nd/3rd/4th partials with a
+  long ring), hammer thump, shallow wobble. Macros: Bright, Felt, Pedal, Wobble. Presets: Golden Hour Grand
+  (default), Felt Grand, Rainy Window, First Light.
+- `cathedralpad`, `shimmerpad`, `glasspad` — **the dream pads** (`js/sound/pads.js`): Cathedral Pad (detuned
+  saws L/R + triangle + sine sub through a drifting lowpass and air shelf), Shimmer Pad (saw pair + octave/fifth
+  sine partials that bloom in late), Glass Pad (sparse detuned sine partials through a bandpass). Slow attacks,
+  long releases throughout.
+- `softlead`, `dreamkeys`, `softbass` — **the dream synths** (`js/sound/dreamsynths.js`): Mellow Lead
+  (triangle+sine, glide-in, late vibrato), Dream Keys (detuned triangle pair + sine octave, chorus breathing,
+  arp-friendly), Soft Bass (sine+triangle through gentle saturation, round and low-roofed).
+
+Upgraded crown instruments:
+
+- `strings` — **Bowed Strings**: 5-oscillator detuned ensemble (1 oscillator when solo), per-oscillator stereo
+  panners, slow chorus-drift LFO, longer bow attack (3.2). New presets: Golden Hour Strings, First Light Strings.
+- `felt` — **Felt Piano**: new `pedal` parameter (default 0.35) adding sympathetic 2nd/3rd partials and a
+  pedal-lengthened release. New preset: Golden Hour.
+
+Retired from the picker (removed from `INSTRUMENTS`; kept in `INSTRUMENT_MAP` so old tapes still play):
+`drums`, `bass808`, `synthbass`, `lead`, `vocalchops`, `chop`, `shamisen`. The Night Garage demo, the
+nightcore song variant, and the garage/heartbeat/lofi grooves are removed entirely; grooves are `janggu`
+and `taiko` only. A seventh World, **First Light** (neoclassical: grand + strings + music box + choir),
+joins the six original Worlds.

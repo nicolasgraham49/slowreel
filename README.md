@@ -1,4 +1,4 @@
-# Slowreel (team tape) - the ambient tape studio for Nicofoxheart
+# Slowreel - nicofoxheart's dreamy ambient tape studio
 
 Open `index.html` (artifact form). The demo song loads ready to play; press Play or Space.
 
