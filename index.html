@@ -99,6 +99,22 @@
     </section>
 
     <section class="card">
+      <h2>Mixer — your hands on the sound</h2>
+      <div class="mixer" id="mixer">
+        <label class="mixrow"><span>Master</span><input type="range" min="0" max="125" step="1" value="100" data-layer="master" aria-label="Master level"><b>100%</b></label>
+        <label class="mixrow"><span>Pad</span><input type="range" min="0" max="125" step="1" value="100" data-layer="pad" aria-label="Pad level"><b>100%</b></label>
+        <label class="mixrow"><span>Strings</span><input type="range" min="0" max="125" step="1" value="100" data-layer="strings" aria-label="Strings level"><b>100%</b></label>
+        <label class="mixrow"><span>Soft keys</span><input type="range" min="0" max="125" step="1" value="100" data-layer="piano" aria-label="Piano (soft keys) level"><b>100%</b></label>
+        <label class="mixrow"><span>Pluck</span><input type="range" min="0" max="125" step="1" value="100" data-layer="pluck" aria-label="Pluck level"><b>100%</b></label>
+        <label class="mixrow"><span>Sub drone</span><input type="range" min="0" max="125" step="1" value="100" data-layer="drone" aria-label="Drone level"><b>100%</b></label>
+        <label class="mixrow"><span>Melody</span><input type="range" min="0" max="125" step="1" value="100" data-layer="melody" aria-label="Melody (lead) level"><b>100%</b></label>
+        <label class="mixrow"><span>Your notes</span><input type="range" min="0" max="125" step="1" value="100" data-layer="notes" aria-label="Your notes (piano roll and recorded) level"><b>100%</b></label>
+        <label class="mixrow breathe"><span>Breathe</span><input type="range" min="0" max="100" step="1" value="35" data-layer="breathe" aria-label="Breathe — sidechain dip of the bed under foreground notes"><b>35%</b></label>
+      </div>
+      <p class="note">Levels are live — move them while the tape plays, no restart. <strong>Breathe</strong> is a gentle sidechain: when the soft keys, the melody or your own notes speak, the pad, strings and drone dip underneath and swell back. The whole mix is staged quiet on purpose, and your mixer settings ride along into every export. (They reset when the page reloads.)</p>
+    </section>
+
+    <section class="card">
       <h2>Instruments — click one, play it with your QWERTY keys</h2>
       <div class="insts" id="inst-list"></div>
       <p class="note">Everything here is synthesized live in your browser, from the research: detuned saws, tape warble, generated cathedral air. Soft Keys is a felt-piano <em>approximation</em> — the honest synth version, not a recording.</p>

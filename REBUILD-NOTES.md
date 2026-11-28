@@ -123,6 +123,67 @@ Verification (headless Chromium, local static server — 21/21 checks passed):
 - Screenshot `shots/06-record-button.png`: recording state in both buttons, three captured
   Violin Lead notes in the roll, the third still growing under the playhead.
 
+## Update — pass 2: Control + Quiet + Breathe (after the owner's second live session)
+
+His three notes, in his words: *"weird not being able to have control of it"*, *"everything
+feels so loud"*, and he wanted to try sidechain. All three are now in the staging build.
+
+- **Mixer — "your hands back"** (Studio view, new card under Tape settings): nine live
+  sliders — Master, Pad, Strings, Soft keys (piano), Pluck, Sub drone, Melody (the lead
+  voice), Your notes (piano-roll + recorded notes), and Breathe. Architecture: every voice
+  now routes through a per-layer **tap** on the engine (`engine.tap`: a level gain in series
+  with a duck gain, feeding the instrument's strip), so sliders are audible mid-playback
+  with no restart, the layer on/off checkboxes keep working independently, and the same
+  state is applied to the offline engines — **mixer settings ride into WAV/MP3/Slowed/Freeze
+  exports**. Routing rules: sequencer lead events are marked `lead` → Melody slider (even
+  when the lead is Dream Pluck); roll/recorded notes are marked `roll` → Your notes slider,
+  whatever instrument they use; the strings composite (string beds + pad underlay) answers
+  to Strings. Clouds and song playback keep their own strips (Master still governs them).
+  **Persistence is session-only**: a page reload returns to the staged defaults.
+- **Quiet — the whole mix re-staged.** Measured the old staging first (full layers-on tape
+  render, all layers at their old gains): **peak 1.722, RMS 0.519** — over unity, hotter
+  than the live River figures (0.96 / 0.47) quoted from the first session. New per-layer
+  base gains live in `engine.js` `MIX_BASE` (master 0.75 → 0.29 overall; pad 0.74, strings
+  0.75, piano 0.70, pluck 0.68, drone 0.80, melody/notes 0.88 at slider 100%). Same render
+  after: **peak 0.579, RMS 0.184** — real headroom, and the export normalizer now needs
+  only −1.5 dB of trim to reach −15 LUFS instead of fighting a hot mix. (RMS landed at
+  ~35% of the old figure rather than ~50%: the peak ceiling was the binding constraint,
+  and his standing direction is "more quiet".) Instrument auditions (0.7/0.6 → 0.5/0.44)
+  and QWERTY playing (0.72 → 0.55) were softened to match, and the header meter was
+  re-scaled so the quieter mix still reads. Live River check after: RMS 0.129, peak 0.326.
+- **Breathe — one-knob sidechain** (Mixer card, 0–100%, default 35%). When a foreground
+  voice speaks — soft keys, the lead (violin or pluck lead), or his own roll/recorded
+  notes — `player.playNote` calls `engine.duck(t, vel)`, which schedules the bed taps'
+  duck gains on the context clock: dip toward `max(0.15, 1 − 0.85 × vel × breathe)`
+  (τ 30 ms, ≈90 ms to depth), a short hold, then recovery (τ 0.35 s, ≈1 s). Level and
+  duck sit on separate series gains so slider moves and ducking never fight. Because the
+  duck is scheduled from the same note events in the realtime Driver and the offline
+  scheduler, **playback and exports breathe identically**. At 0% no automation is written
+  at all; at 100% the bed dips deep but never below the 15% floor.
+
+Verification (headless Chromium, local static server — 15/15 checks passed):
+
+- Boot console-clean; mixer card present with the staged defaults in app state.
+- Quiet: full-mix render peak 1.722 → **0.579**, RMS 0.519 → **0.184** (same cfg both times).
+- Mixer proofs (offline renders through the export path): Pad slider at 0 → tape RMS
+  0.184 → 0.167 (the pad's energy is measurably gone; drone/strings carry the rest);
+  Master at 25% → output RMS ratio **0.254** (the master is post-compressor, so it scales
+  exactly). Live smoke: dragging Master to 30 mid-River updates the engine state.
+- Breathe proof (pad chord + two short violin notes, windowed RMS, pad power estimated by
+  subtracting a lead-only render with identically-seeded reverb IRs): at **100%** the bed's
+  RMS in the 0.25–0.75 s after an onset falls to **0.74×** its pre-onset baseline and
+  recovers to 0.86× by ~1.75 s; at **0%** the same estimate reads 0.91× — that residue is
+  the shared mastering compressor reacting to the violin, not ducking (no automation is
+  scheduled at 0%).
+- Export path unchanged in loudness: renders with the live mix, normalizes to **−15.0 LUFS**
+  (peak 0.416 after normalization).
+- Record regression: arming ● Record still auto-starts the tape and captures QWERTY notes
+  into the roll (`{step 1, midi 60, len 3}`, `{step 5, midi 64, len 3}`, instrument-tagged).
+- Phone gate re-verified under Android emulation (390×844, touch): `pc-only` set, gate
+  shown, studio never booted, no page errors.
+- Screenshots: `shots/07-mixer.png` (the Mixer card at staged defaults) and
+  `shots/08-breathe.png` (same card during River playback with Breathe at 100%).
+
 ## Honest limits
 
 - **Audio quality is verified by measurement, not by ear.** Nobody has listened to this build.
