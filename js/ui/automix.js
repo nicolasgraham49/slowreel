@@ -27,6 +27,8 @@ const ROLE_OF = {
   bass808: 'bass', synthbass: 'bass',
   // [Slowreel upgrade] Worlds pack roles, so a re-mix treats them like their Slowreel cousins
   voiddrone: 'drone', abysspad: 'pad', glasskeys: 'bells', droplet: 'bells', dustkeys: 'keys', canopy: 'texture',
+  // [Golden Hour renovation] the new crown jewels and their court
+  grand: 'keys', cathedralpad: 'pad', shimmerpad: 'pad', glasspad: 'pad', softlead: 'lead', dreamkeys: 'keys', softbass: 'bass',
 };
 // vol = fader dB before the instrument trim (set so a typical tape lands near -20 to -18 LUFS, peaks well under -3 dBFS); space/echo = sends; lowcut Hz (null = none); pan = spread width
 export const ROLES = {
@@ -45,7 +47,7 @@ export const ROLES = {
 };
 // Instrument trims (dB), so each role sits at the same loudness whatever plays it. Measured: one held note / chord (or a
 // pattern for kits) of the first preset at 0 dB, loudest 400 ms RMS; trim = 70% of the distance to -38 dB, -7..+8 dB.
-export const TRIM = { felt: -4.0, musicbox: -3.5, strings: 0.5, tapepad: 5.0, drone: -1.0, pluck: 0.0, texture: 1.0, gayageum: 2.0, haegeum: 2.0, daegeum: -0.5, janggu: -1.5, guzheng: 4.0, erhu: 0.5, dizi: 2.0, pipa: 4.5, templebells: -1.0, koto: 5.0, shakuhachi: -1.5, shamisen: 7.5, taiko: -2.5, windchimes: 4.0, femchoir: 1.0, solovoice: -1.0, vocalchops: 2.0, breathvox: 2.5, angelpad: 2.5, supersaw: 2.0, analog: 5.0, fmkeys: 2.0, lead: 1.5, synthbass: -0.5, synthpluck: 8.0, voxpad: -0.5, drums: -3.5, bass808: -7.0, chop: 3.0 };
+export const TRIM = { felt: -4.0, musicbox: -3.5, strings: 0.5, tapepad: 5.0, drone: -1.0, pluck: 0.0, texture: 1.0, gayageum: 2.0, haegeum: 2.0, daegeum: -0.5, janggu: -1.5, guzheng: 4.0, erhu: 0.5, dizi: 2.0, pipa: 4.5, templebells: -1.0, koto: 5.0, shakuhachi: -1.5, shamisen: 7.5, taiko: -2.5, windchimes: 4.0, femchoir: 1.0, solovoice: -1.0, vocalchops: 2.0, breathvox: 2.5, angelpad: 2.5, supersaw: 2.0, analog: 5.0, fmkeys: 2.0, lead: 1.5, synthbass: -0.5, synthpluck: 8.0, voxpad: -0.5, drums: -3.5, bass808: -7.0, chop: 3.0, grand: -3.0, cathedralpad: 2.5, shimmerpad: 2.5, glasspad: 2.0, softlead: 1.0, dreamkeys: 2.0, softbass: -1.0 };
 
 const r2 = x => Math.round(x * 100) / 100;
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);

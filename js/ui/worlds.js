@@ -5,7 +5,7 @@
 // texture needs one, and a guide. Loading a World leaves Nico one click from making music: press play on the keys, or
 // open the River and let it compose in the world with him.
 //
-//   WORLDS / worldById(id)             the six worlds
+//   WORLDS / worldById(id)             the seven worlds
 //   worldProject(world, base)          a ready-to-open project (base = { instruments, buses, colors, uid })
 //   openWorlds({ onPick })             the chooser dialog; onPick(world)
 //   worldGuideFor(project, scaleName)  a recipe-shaped guide for recipes-panel openTips
@@ -16,7 +16,7 @@ const fx = (id, params) => ({ id, params, bypass: false });
 const room = (type, o = {}) => ({ type, mix: 1, size: 1.4, tone: 0.45, preDelay: 0.03, shimmer: 0, ...o });
 const echoBus = (o = {}) => ({ beats: 0.75, feedback: 0.6, tone: 0.4, wow: 0.4, drive: 0.2, spread: 0.7, mix: 1, ...o });
 
-// ---------------------------------------------------------------- the six worlds
+// ---------------------------------------------------------------- the seven worlds
 // Track spec: { name, inst, preset, params?, vol, pan?, space, echo?, fx?, bed? (one held midi note), river? (role) }
 // River roles: 'bed' | 'bass' | 'pad' | 'melody' | 'sparkle' (see river.js). riverCfg: chords = scale-degree roots,
 // chordBeats = how long a chord breathes, reg = octave of each role's home note, density = how busy the melody is.
@@ -148,6 +148,28 @@ export const WORLDS = [
       'Harp notes are spray: short, bright, gone. One per wave is enough.',
       'E major home notes: E, G# and B (keys D, T and J). Come back to E when a phrase should rest.',
       'River: Ocean + Dreamy at dusk is the whole reason the River exists. Start it and just be on the shore a while.',
+    ],
+  },
+  {
+    // [Golden Hour renovation] the seventh world: neoclassical, the new direction - a grand piano at dawn.
+    id: 'first-light', title: 'First Light', sub: 'neoclassical dawn', accent: '#E39AA6',
+    line: 'A grand piano in the first light of the day, strings breathing underneath it, a music box like sun on the keys.',
+    bpm: 56, key: 'C', scale: 'major', scaleName: 'Major', bars: 32, atmosphere: 0.5, spaceDb: 1,
+    spaceFx: fx('shimmer', room('hall', { size: 1.5, tone: 0.55, preDelay: 0.04, shimmer: 0.25 })),
+    echoFx: fx('echo', echoBus({ beats: 0.75, feedback: 0.5, tone: 0.45, wow: 0.3, drive: 0.15, spread: 0.6 })),
+    tracks: [
+      { name: 'Grand', inst: 'grand', preset: 'first-light-grand', vol: -7, space: 0.45, echo: 0.15, river: 'melody' },
+      { name: 'Strings', inst: 'strings', preset: 'first-light-strings', vol: -10, pan: -0.08, space: 0.55, echo: 0.08, bed: 48, river: 'pad' },
+      { name: 'Music box', inst: 'musicbox', preset: 'celesta-dust', vol: -13, pan: 0.18, space: 0.6, echo: 0.3, river: 'sparkle' },
+      { name: 'Choir', inst: 'tapepad', preset: 'tape-choir', vol: -13, pan: 0.05, space: 0.6, echo: 0.05, river: 'pad' },
+    ],
+    riverCfg: { chords: [0, 3, 4, 5], chordBeats: 12, reg: { bass: 2, pad: 3, melody: 4, sparkle: 5 }, density: 0.5 },
+    tips: [
+      'This is the neoclassical room: piano first, everything else is weather. Play the Grand like you mean one note at a time.',
+      'The Pedal knob (Sound tab) is the soul of this world: pedal up, the strings of the piano answer each other and chords melt together. Too much blurs - half is honest.',
+      'Strings here are a section, not a solo: hold two or three keys low and let the bow arrive slowly. They should feel like light changing, not like a melody.',
+      'C major is all white keys. Home notes C, E and G (keys A, D and G on the bottom row). End on C and the phrase sits down.',
+      'River: First Light + Calm at 56 BPM is the slowest sunrise in Slowreel. Let it open the day for you.',
     ],
   },
 ];

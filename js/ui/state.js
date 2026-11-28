@@ -95,7 +95,7 @@ export const optName = o => (o && typeof o === 'object' ? (o.name ?? o.label ?? 
 export const instDef = id => S.engine?.instruments.find(i => i.id === id) || null;
 /** Instruments grouped for pickers: Slowreel's own first, the Antent pack (synths, bass, drums, samplers), then the
  *  East Asian pack by region. */
-export const INST_REGIONS = ['', 'Worlds', 'Pads & Synths', 'Bass', 'Drums', 'Samplers', 'Voices', 'Korean', 'Chinese', 'Japanese'];
+export const INST_REGIONS = ['', 'Worlds', 'Pads', 'Pads & Synths', 'Voices', 'Korean', 'Chinese', 'Japanese'];
 export const instGroups = () => INST_REGIONS.map(r => ({ region: r, label: r || 'Slowreel', items: (S.engine?.instruments || []).filter(d => (d.region || '') === r) })).filter(g => g.items.length);
 export const fxDef = id => S.engine?.effects.find(e => e.id === id) || null;
 export const isSongParam = p => Array.isArray(p.options) && p.options.length > 3 && p.options.every(o => /^[a-z0-9-]+$/.test(optId(o))) && p.options.some(o => optId(o) === 'sleepy-rain');

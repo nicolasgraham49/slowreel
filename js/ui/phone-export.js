@@ -90,11 +90,8 @@ const isTape = p => !!p && typeof p === 'object' && Array.isArray(p.tracks) && (
 const hasSound = p => p.tracks.some(t => (t.clips || []).length);
 
 async function demoTapes() {
-  const [{ DEMO }, ng] = await Promise.all([import('../sound/demo.js?v=11'),
-    fetch('demo-night-garage.json?v=11', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null)]);
-  const out = [{ id: 'demo', name: DEMO.name, project: Object.assign(clone(DEMO), { id: 'demo' }), demo: true }];
-  if (ng) out.push({ id: 'demo-night-garage', name: ng.name, project: Object.assign(ng, { id: 'demo-night-garage' }), demo: true });
-  return out;
+  const { DEMO } = await import('../sound/demo.js?v=11');
+  return [{ id: 'demo', name: DEMO.name, project: Object.assign(clone(DEMO), { id: 'demo' }), demo: true }];
 }
 
 async function showList() {
@@ -120,7 +117,7 @@ async function showList() {
   res?.mine.forEach((t, i) => mineList.append(tapeRow(t, i)));
   demos.forEach((t, i) => demoList.append(tapeRow(t, i + (res?.mine.length || 0))));
   count.textContent = res?.mine.length ? String(res.mine.length) : '';
-  const where = !res ? '' : res.backend === 'db' ? 'Saved in your account: the same tapes as on your PC.' : 'Only tapes saved in this browser show here. Open the Slowreel link in the Claude app to see the tapes from your PC.';
+  const where = !res ? '' : res.backend === 'db' ? 'Saved in your account: the same tapes as on your PC.' : 'Only tapes saved in this browser show here. Open Slowreel on your computer to see the tapes from your PC.';
   foot.textContent = where + (res?.empty ? ` ${res.empty} empty ${res.empty === 1 ? 'tape is' : 'tapes are'} not shown.` : '');
   foot.hidden = !foot.textContent;
 }
@@ -192,7 +189,7 @@ function openTape(t) {
       h('div', { class: 'glass px-glass' },
         h('div', { class: 'px-hero-top' },
           h('span', { class: 'px-state' }, h('i', { class: 'px-led', 'aria-hidden': 'true' }), h('span', { id: 'px-state', text: 'Ready' })),
-          h('span', { class: 'px-model', text: 'SR-8' })),
+          h('span', { class: 'px-model', text: 'Golden Hour' })),
         h('div', { class: 'px-reels' },
           h('canvas', { id: 'px-deck', role: 'img', 'aria-label': 'Tape reels' }),
           h('div', { class: 'px-counter mono', id: 'px-counter', 'aria-hidden': 'true' }, h('span', { id: 'px-pct', text: '0' }), h('small', { text: '%' }))),

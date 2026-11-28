@@ -1,4 +1,5 @@
-// starters.js - "Start a new tape": the Blank tape and five style starters, plus the style guide each one opens.
+// starters.js - "Start a new tape": the Blank tape and four style starters, plus the style guide each one opens.
+// [Golden Hour renovation] the Night Garage / Antent starter is gone: Slowreel is a dreamy ambient studio now.
 // A starter only sets the tape up (BPM, key, scale, Atmos, Space, a fitting reverb and 2-4 named EMPTY tracks with the
 // right instruments and presets). It writes no melody, chord or drum notes: Nico plays every note himself. The only
 // note a starter writes is the one long held note a rain/wind texture needs to sound at all (a bed, not music).
@@ -55,7 +56,7 @@ export const STARTERS = [
       'The erhu slides: on the Erhu track, press the next key before you let go of the last. The Slide knob (Sound tab) sets how slow the glide is.',
       'Think of a shan shui painting: most of it is empty mist. Play one or two voices at a time and let Space and Atmos be the mist.',
       'Long Erhu notes over a few Guzheng plucks: the slow voice is the mountain, the plucks are the water.',
-      'Rhythm (deck): Add a groove > Rain ticks or Heartbeat pulse for a quiet pulse; Breathe on Mountain air lets the wind swell with it.',
+      'Rhythm (deck): Breathe on Mountain air lets the wind swell with the music; ambient breathes better without a beat.',
     ],
   },
   {
@@ -78,27 +79,6 @@ export const STARTERS = [
     ],
   },
   {
-    id: 'antent', title: 'Night Garage / Antent', sub: 'dreamy future garage', line: 'Garage drums, a supersaw dream pad that pumps, 808 and slowed vocal chops.',
-    region: 'garage', bpm: 130, key: 'D#', scale: 'minor', scaleName: 'Minor', bars: 32,
-    atmosphere: 0.42, spaceDb: 0, reverb: room('hall', { size: 1.7, tone: 0.42, preDelay: 0.035, shimmer: 0.15 }),
-    tracks: [
-      { name: 'Garage drums', inst: 'drums', preset: 'future-garage', vol: -10, space: 0.16, echo: 0.04 },
-      { name: 'Dream pad', inst: 'supersaw', preset: 'dream-pad', vol: -12, space: 0.5, echo: 0.06,
-        fx: [fx('pump', { source: 'kick', rate: '1', depth: 0.65, shape: 0.7 })] },
-      { name: '808', inst: 'bass808', preset: 'garage-sub', vol: -18, space: 0, echo: 0 },
-      { name: 'Vocal chops', inst: 'vocalchops', preset: 'slowed-chop', vol: -10, space: 0.4, echo: 0.18 },
-    ],
-    tips: [
-      'Shuffled 2-step: double-click the Garage drums lane, open Beats, put a kick on 1 and one just before 3 (not four on the floor), claps on 2 and 4, then Swing about 55-65%.',
-      'Sidechain pump: the Dream pad already has a Sidechain Pump keyed to the kick, so long pad chords duck on every kick you place (see it in Effects, All tools).',
-      'Pitched-down chops: Vocal chops use the Slowed Chop preset. Press Z for a lower octave and play a few short notes per bar.',
-      '808 glide: press the next key before you let go of the last and it slides (Glide knob, Sound tab). Stay on D# most of the time.',
-      'Filter sweeps: in All tools, press A on the Dream pad and draw a Tone lane rising over 8 bars. It opens the pad into the next part.',
-      'The black keys W E T Y U O P are D# minor pentatonic, five safe notes of D# minor. Add F (key F) and B (key J) for the full scale.',
-      'Rhythm (deck): Add a groove > Future garage writes a shuffled 2-step to start from (edit it in Beats); Breathe on Vocal chops makes them pulse with its kick.',
-    ],
-  },
-  {
     id: 'ambient', title: 'Pure ambient', sub: 'drone, pad, felt piano', line: 'A low drone, a tape pad and a felt piano in a big room. Start here.',
     region: 'ambient', bpm: 64, key: 'F#', scale: 'major-penta', scaleName: 'Major pentatonic', bars: 32,
     atmosphere: 0.6, spaceDb: 0, reverb: room('hall', { size: 1.8, tone: 0.45, preDelay: 0.03, shimmer: 0.12 }),
@@ -113,7 +93,7 @@ export const STARTERS = [
       'On the Tape pad, hold two or three black keys together for 2-4 bars, then let them fade. Slow changes feel calm.',
       'The Felt piano plays only a few notes: one, wait, another. The gaps are where the room rings.',
       'Space (the blue knob) makes the room bigger, Atmos adds air. Turn them down if the notes blur.',
-      'Rhythm (deck): Add a groove > Heartbeat pulse puts a soft kick and shaker under the drone; Breathe on the Tape pad makes it pulse with it.',
+      'Rhythm (deck): Breathe on the Tape pad makes it swell and settle like breathing; that pulse is enough.',
     ],
   },
 ];
@@ -167,7 +147,7 @@ export function guideFor(p, scaleName = s => s) {
 }
 
 // ---------------------------------------------------------------- the chooser
-const REGION_COLOR = { korea: 'var(--signal)', china: 'var(--saffron)', japan: 'var(--cobalt)', garage: '#9B85E8', ambient: 'var(--leaf)' };
+const REGION_COLOR = { korea: 'var(--signal)', china: 'var(--saffron)', japan: 'var(--cobalt)', ambient: 'var(--leaf)' };
 let open = null;
 export const isChooserOpen = () => !!open;
 export function closeChooser() { open?.close(); }

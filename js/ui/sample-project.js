@@ -11,7 +11,7 @@ const tr = (i, name, kind, instrument, clips, extra = {}) => ({
 
 export const SAMPLE_PROJECT = {
   schema: 'nfx-studio/1', id: 'demo', name: 'Morning Tape', bpm: 68, beatsPerBar: 4, key: 'D', scale: 'lydian', lengthBars: 16,
-  loop: { on: false, startBeat: 0, endBeat: 32 }, credit: 'Demo by team tape',
+  loop: { on: false, startBeat: 0, endBeat: 32 }, credit: 'Slowreel demo',
   tracks: [
     tr(0, 'Glow pad', 'instrument', { id: 'dream-pad', preset: 'morning', params: {} }, [
       { id: 'c1', startBeat: 0, lengthBeats: 64, notes: [

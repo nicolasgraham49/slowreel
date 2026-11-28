@@ -7,13 +7,11 @@
 //   grooveTrack(id, project, {uid, color})  -> a new track object (track.groove = id) with its clips
 
 export const GROOVES = [
-  { id: 'heartbeat', vol: -6.5, name: 'Heartbeat pulse', short: 'Pulse', line: 'A soft kick like a heartbeat, and a shaker', inst: 'drums', preset: 'soft-ambient' },
-  { id: 'lofi', vol: -10.5, name: 'Lo-fi dust', short: 'Dust', line: 'Lazy kick, soft snare, dusty hats', inst: 'drums', preset: 'lofi-dust' },
-  { id: 'garage', vol: -7.5, name: 'Future garage', short: 'Garage', line: 'Shuffled 2-step with swing (Antent)', inst: 'drums', preset: 'future-garage' },
-  { id: 'rain', vol: -4, name: 'Rain ticks', short: 'Ticks', line: 'Very soft clicks and rim, like drops', inst: 'drums', preset: 'soft-ambient' },
+  // [Golden Hour renovation] the Drum Machine grooves are gone with the Drum Machine itself. What remains is
+  // the soft traditional hand percussion - an hourglass drum and temple taiko, played gently, the only
+  // rhythm a dreamy ambient studio keeps.
   { id: 'janggu', vol: -3.5, name: 'Korean janggu', short: 'Janggu', line: 'Gutgeori / jungmori feel in 12/8', inst: 'janggu', preset: 'soft-hand' },
   { id: 'taiko', vol: -2.5, name: 'Soft taiko', short: 'Taiko', line: 'Distant temple drums, soft mallets', inst: 'taiko', preset: 'soft-mallets' },
-  { id: 'simple', vol: -6, name: 'Simple kick and hat', short: 'Beat', line: 'Kick on 1 and 3, soft hats', inst: 'drums', preset: 'soft-ambient' },
 ];
 export const grooveById = id => GROOVES.find(g => g.id === id) || null;
 // vol: the fader that puts each groove about 12 dB under a -18 LUFS tape (measured alone: about -31 LUFS, rain ticks -36).

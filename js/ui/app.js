@@ -541,8 +541,7 @@ async function fillProj() {
     h('div', { class: 'row' },
       h('button', { class: 'key', id: 'proj-new', onclick: newProject }, icon('plus'), 'New'),
       h('button', { class: 'key', id: 'proj-dup', onclick: dupProject }, icon('dup'), 'Duplicate'),
-      h('button', { class: 'key', id: 'proj-demo', title: 'Open a fresh copy of the first demo, Rain on the Reel', onclick: restoreDemo }, 'Original demo'),
-      h('button', { class: 'key', id: 'proj-night', title: 'Open a fresh copy of the second demo: Night Garage, Antent-style future garage', onclick: openNightGarage }, 'Night Garage'),
+      h('button', { class: 'key', id: 'proj-demo', title: 'Open a fresh copy of the demo, Rain on the Reel', onclick: restoreDemo }, 'Original demo'),
       h('button', { class: 'key', id: 'proj-recipes', title: 'Starter projects that teach: Korean, Chinese, Japanese and ambient basics', onclick: () => { closeProj(); showRecipes(); } }, icon('book'), 'Recipes')));
   const ul = h('ul', { class: 'plist', 'data-scroll': '' });
   let list = [];
@@ -621,19 +620,8 @@ async function restoreDemo() {
   try { await S.store?.save(d); } catch { }
   closeProj(); await openProject(d, { fresh: true }); toast('The original demo, fresh.');
 }
-// The second demo, "Night Garage" (Antent-style future garage: drums, 808, supersaw pad with pump, chops, arp, automation).
-// Fetched when asked for (demo-night-garage.json next to index.html); opening it always gives a fresh copy.
-async function nightGarageCopy() {
-  const r = await fetch('demo-night-garage.json?v=11', { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status);
-  const d = await r.json(); d.id = 'demo-night-garage'; d.schema = d.schema || 'nfx-studio/1'; d.updatedAt = Date.now(); return d;
-}
-async function openNightGarage() {
-  await S.saver?.flush();
-  let d; try { d = await nightGarageCopy(); } catch (e) { console.warn('[slowreel] night garage', e); toast('Night Garage could not be loaded.'); return null; }
-  try { await S.store?.save(d); } catch { }
-  closeProj(); await openProject(d, { fresh: true }); toast('Night Garage, fresh. Press play.');
-  return d;
-}
+// [Golden Hour renovation] the second demo, "Night Garage", is retired with the garage era:
+// Slowreel has one demo now, the dreamy one - Rain on the Reel.
 // ---------------------------------------------------------------- recipes (js/recipes + js/ui/recipes-panel.js)
 let recipesMod = null;
 const recipesPanel = () => (recipesMod ||= import('./recipes-panel.js?v=11'));
@@ -880,7 +868,6 @@ window.__studio = {
   // extra test helpers (not in the contract): per-track meters, play from a beat, the live project and backend
   meters() { const o = {}; for (const t of S.project.tracks) o[t.name] = S.engine.meter(t.id); return o; },
   playFrom(beat) { play(beat); return true; },
-  async loadNightGarage() { const d = await openNightGarage(); return d ? { id: d.id, name: d.name, tracks: d.tracks.length } : null; },
   async loadDemo() { await restoreDemo(); return { id: S.project.id, name: S.project.name }; },
   gotoTab(k) { gotoTab(k); return S.tab; },
   async newTape(kind = 'blank') { const p = await startTape(kind === 'blank' ? { kind: 'blank' } : { kind: 'starter', starter: kind }); return { id: p.id, name: p.name, tracks: p.tracks.length, bpm: p.bpm, key: p.key, scale: p.scale }; },
