@@ -5,17 +5,18 @@ import { scheduleOffline, chordEvents, loopBeats } from './sequencer.js';
 import { playNote } from './player.js';
 import { normalizeLUFS, slowedReverb, peakOf } from './melt.js';
 export const SR = 48000;
-export async function renderTape(cfg, passes = 1, rollNotes = []) {
+export async function renderTape(cfg, passes = 1, rollNotes = [], mix = null) {
   const secs = loopBeats(cfg) * (60 / cfg.bpm) * passes + 8; // + reverb tail
   const off = new OfflineAudioContext(2, Math.ceil(secs * SR), SR);
   const eng = new Engine(off);
   eng.setBpm(cfg.bpm); eng.setSpace(cfg.space); eng.setMelt(cfg.melt);
   eng.setCrackle(cfg.crackle, -28); eng.setTexture(cfg.texture, -26);
+  if (mix) eng.applyMix(mix); // the artist's mixer + Breathe ride into every export
   scheduleOffline(eng, cfg, passes, rollNotes);
   return off.startRendering();
 }
-export async function renderSlowedTape(cfg, rate, passes = 1, rollNotes = []) {
-  const base = await renderTape(cfg, passes, rollNotes);
+export async function renderSlowedTape(cfg, rate, passes = 1, rollNotes = [], mix = null) {
+  const base = await renderTape(cfg, passes, rollNotes, mix);
   const anyCtx = new OfflineAudioContext(2, SR, SR);
   const eng = new Engine(anyCtx); // only for its generated IRs
   const slowed = await slowedReverb(anyCtx, base, rate, eng.irs.cathedral);
@@ -23,10 +24,11 @@ export async function renderSlowedTape(cfg, rate, passes = 1, rollNotes = []) {
   return norm.buffer;
 }
 // One chord, pads + strings + drone only, 8 s — the raw material for a granular Freeze.
-export async function freezeChordBuffer(cfg, chordIdx = 0) {
+export async function freezeChordBuffer(cfg, chordIdx = 0, mix = null) {
   const off = new OfflineAudioContext(2, 8 * SR, SR);
   const eng = new Engine(off);
   eng.setBpm(cfg.bpm); eng.setSpace(cfg.space); eng.setMelt(cfg.melt);
+  if (mix) eng.applyMix(mix);
   const spb = 60 / cfg.bpm;
   chordEvents({ ...cfg, lead: null, piano: false, pluck: false }, chordIdx, 0)
     .forEach(e => playNote(eng, e.inst, e.midi, e.vel, 0.05 + e.beat * spb, Math.min(e.dur * spb, 7)));

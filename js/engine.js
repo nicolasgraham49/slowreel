@@ -42,10 +42,24 @@ function tanhCurve(k) {
   for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); }
   return c;
 }
+// --- mixer staging -----------------------------------------------------------
+// Slider positions are percents (100 = the staged default); MIX_BASE is the real
+// gain each layer gets at 100%. Pass 2 re-staged the whole mix quiet: the old
+// full-layers tape rendered at peak 1.72 / RMS 0.52, and this genre sits far
+// lower. Exports still normalize to −15 LUFS afterwards — they just no longer
+// have to fight a hot mix to get there.
+export const MIX_BASE = { master: 0.29, pad: 0.74, strings: 0.75, piano: 0.7, pluck: 0.68, drone: 0.8, melody: 0.88, notes: 0.88 };
+export const MIX_LAYERS = Object.keys(MIX_BASE);
+export const DEFAULT_MIX = { master: 100, pad: 100, strings: 100, piano: 100, pluck: 100, drone: 100, melody: 100, notes: 100, breathe: 35 };
+export const BED_LAYERS = ['pad', 'strings', 'drone']; // the bed the Breathe duck dips
+export const FG_LAYERS = ['piano', 'melody', 'notes']; // foreground voices that trigger the duck
 export class Engine {
   constructor(ctx) {
     this.ctx = ctx;
     const c = ctx;
+    // --- mixer state (percents) + per-layer taps, created lazily by the player
+    this.mix = { ...DEFAULT_MIX }; this.breathe = DEFAULT_MIX.breathe / 100;
+    this._taps = {}; MIX_LAYERS.forEach(l => { if (l !== 'master') this._taps[l] = []; });
     // --- tape modulation bus (wow 0.55 Hz, flutter 5.3 Hz, slow random drift) summed into one gain
     this.detuneSum = c.createGain(); this.detuneSum.gain.value = 0;
     this.wowOsc = c.createOscillator(); this.wowOsc.frequency.value = 0.55;
@@ -64,7 +78,7 @@ export class Engine {
     this.age = c.createBiquadFilter(); this.age.type = 'lowpass'; this.age.frequency.value = 9000; this.age.Q.value = 0.4;
     this.comp = c.createDynamicsCompressor();
     this.comp.threshold.value = -18; this.comp.ratio.value = 2; this.comp.attack.value = 0.03; this.comp.release.value = 0.4;
-    this.master = c.createGain(); this.master.gain.value = 0.75;
+    this.master = c.createGain(); this.master.gain.value = this.mixGain('master');
     this.analyser = c.createAnalyser(); this.analyser.fftSize = 2048;
     this.busIn.connect(this.sat).connect(this.age);
     this.age.connect(this.comp);
@@ -134,6 +148,44 @@ export class Engine {
     this.age.frequency.setTargetAtTime(9000 * Math.pow(5000 / 9000, v), t, 0.2);
     this.verbGain.gain.setTargetAtTime(0.75 + v * 0.9, t, 0.2);
     this.sat.curve = tanhCurve(2 + v * 4);
+  }
+  mixGain(layer) { return MIX_BASE[layer] * (this.mix[layer] / 100); }
+  // A mixer tap for one layer feeding one destination (a strip input): the voice
+  // connects to the returned node. Level and duck live on separate gains in
+  // series, so the slider and the sidechain never fight over one AudioParam.
+  tap(layer, dest) {
+    const c = this.ctx;
+    const lvl = c.createGain(); lvl.gain.value = this.mixGain(layer);
+    const dk = c.createGain(); dk.gain.value = 1;
+    lvl.connect(dk).connect(dest);
+    (this._taps[layer] = this._taps[layer] || []).push({ lvl, dk });
+    return lvl;
+  }
+  // Apply a mixer state ({layer: percent, ..., breathe: percent}). Live engines
+  // smooth the moves; offline engines (exports) set values outright. Taps made
+  // later read this.mix, so a state applied before scheduling governs every note.
+  setMix(mix, smooth = false) {
+    Object.assign(this.mix, mix);
+    this.breathe = this.mix.breathe / 100;
+    const t = this.ctx.currentTime;
+    const set = (p, v) => { if (smooth) p.setTargetAtTime(v, t, 0.03); else p.value = v; };
+    set(this.master.gain, this.mixGain('master'));
+    for (const l in this._taps) this._taps[l].forEach(tp => set(tp.lvl.gain, this.mixGain(l)));
+  }
+  applyMix(mix) { this.setMix(mix, false); }
+  // Sidechain "breathing": a foreground note (piano, melody, the artist's own
+  // notes) dips the bed buses — pad, strings, sub drone. Musical shape: ~90 ms
+  // dip (τ 30 ms), ~1 s recovery (τ 0.35 s after a short hold). The floor keeps
+  // the bed audible — at full Breathe it breathes, it never mutes. Scheduled on
+  // the context clock, so realtime playback and offline exports duck identically.
+  duck(t, amount) {
+    const depth = Math.min(1, Math.max(0, amount)) * this.breathe;
+    if (depth <= 0.003) return;
+    const m = Math.max(0.15, 1 - 0.85 * depth);
+    for (const l of BED_LAYERS) (this._taps[l] || []).forEach(tp => {
+      tp.dk.gain.setTargetAtTime(m, t, 0.03);
+      tp.dk.gain.setTargetAtTime(1, t + 0.12, 0.35);
+    });
   }
   // A per-instrument channel strip: gain → (connects to busIn) with chorus/delay/reverb sends.
   strip(sends = {}) {

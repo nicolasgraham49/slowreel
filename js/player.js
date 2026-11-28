@@ -1,23 +1,44 @@
 // player.js — dispatches notes to synth voices through per-instrument strips, builds the
 // string ensemble from layered synth beds, and runs granular clouds over the owner's own audio.
 import { SYNTHS, instDef } from './instruments.js';
+import { FG_LAYERS } from './engine.js';
 function stripFor(eng, instId) {
   eng._strips = eng._strips || {};
   if (!eng._strips[instId]) eng._strips[instId] = eng.strip(instDef(instId).sends);
   return eng._strips[instId].input;
 }
-export function playNote(eng, instId, midi, vel, t, dur) {
+// Mixer routing: every voice reaches its strip through a per-layer tap on the
+// engine, so the Mixer card's sliders (and the Breathe sidechain) govern live
+// playing and offline exports alike. `kind` reassigns two voices: the
+// sequencer's lead line ('lead' → Melody) and piano-roll / recorded notes
+// ('roll' → Your Notes), whatever instrument they were drawn with.
+const LAYER_OF = { 'warm-pad': 'pad', 'dark-pad': 'pad', 'string-bed': 'strings', 'strings': 'strings',
+  'soft-keys': 'piano', 'dream-pluck': 'pluck', 'sub-drone': 'drone', 'violin-lead': 'melody' };
+function layerOf(instId, kind) {
+  if (kind === 'roll') return 'notes';
+  if (kind === 'lead') return 'melody';
+  return LAYER_OF[instId] || 'melody';
+}
+function outFor(eng, instId, layer) {
+  eng._outs = eng._outs || {};
+  const key = instId + '|' + layer;
+  if (!eng._outs[key]) eng._outs[key] = eng.tap(layer, stripFor(eng, instId));
+  return eng._outs[key];
+}
+export function playNote(eng, instId, midi, vel, t, dur, kind) {
   const ctx = eng.ctx;
+  const layer = layerOf(instId, kind);
+  if (FG_LAYERS.includes(layer)) eng.duck(t, vel); // a foreground voice speaks → the bed breathes
   if (instId === 'strings') { // composite: two smeared string beds + a warm pad underneath
-    const out = stripFor(eng, 'string-bed');
+    const sb = outFor(eng, 'string-bed', 'strings'), wp = outFor(eng, 'warm-pad', 'strings');
     const hs = [
-      SYNTHS['string-bed'].play(ctx, out, midi, vel * 0.6, t, dur, eng),
-      SYNTHS['string-bed'].play(ctx, out, midi, vel * 0.5, t + 0.045, dur, eng),
-      SYNTHS['warm-pad'].play(ctx, stripFor(eng, 'warm-pad'), midi, vel * 0.22, t, dur, eng),
+      SYNTHS['string-bed'].play(ctx, sb, midi, vel * 0.6, t, dur, eng),
+      SYNTHS['string-bed'].play(ctx, sb, midi, vel * 0.5, t + 0.045, dur, eng),
+      SYNTHS['warm-pad'].play(ctx, wp, midi, vel * 0.22, t, dur, eng),
     ];
     return { stop: tt => hs.forEach(h => h.stop && h.stop(tt)) };
   }
-  return SYNTHS[instId].play(ctx, stripFor(eng, instId), midi, vel, t, dur, eng);
+  return SYNTHS[instId].play(ctx, outFor(eng, instId, layer), midi, vel, t, dur, eng);
 }
 // Granular cloud / freeze: 80 ms grains, density ~40/s, ±10 cents jitter (blueprint numbers).
 // Works on any buffer the owner owns: his songs, his phone recordings, a frozen chord.

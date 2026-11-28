@@ -1,6 +1,6 @@
 // app.js — boot, the phone gate (behavior copied from the live build), worlds, river/tape
 // transport, your sounds, exports, studio wiring, and verification hooks.
-import { Engine } from './engine.js';
+import { Engine, DEFAULT_MIX } from './engine.js';
 import { SYNTHS, INSTRUMENTS } from './instruments.js';
 import { playNote, Cloud } from './player.js';
 import { WORLDS, worldById } from './worlds.js';
@@ -47,6 +47,7 @@ function boot() {
   ];
   let actx = null, eng = null, driver = null;
   let cfg = null, worldId = 'first-light';
+  let mixState = { ...DEFAULT_MIX }; // mixer percents + Breathe; session-only, rides into exports
   const rollModel = { notes: [] };
   let selInst = 'violin-lead';
   let roll = null;
@@ -75,8 +76,8 @@ function boot() {
     if (eng) { if (actx.state === 'suspended') actx.resume(); return true; }
     try {
       actx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
-      eng = new Engine(actx); applyFx();
-      const loop = () => { if (eng) $('meter-fill').style.width = Math.min(100, eng.level().rms * 320) + '%'; requestAnimationFrame(loop); };
+      eng = new Engine(actx); applyFx(); eng.setMix(mixState, true);
+      const loop = () => { if (eng) $('meter-fill').style.width = Math.min(100, eng.level().rms * 520) + '%'; requestAnimationFrame(loop); };
       requestAnimationFrame(loop);
       return true;
     } catch (e) { toast('Audio could not start: ' + e.message); return false; }
@@ -238,7 +239,7 @@ function boot() {
   $('btn-freeze').onclick = async () => {
     if (!ensureAudio()) return;
     $('freeze-status').textContent = 'Freezing…';
-    const buf = await freezeChordBuffer(cfg, 0);
+    const buf = await freezeChordBuffer(cfg, 0, mixState);
     const cl = new Cloud(eng, buf, { gain: 0.6 }); clouds.add(cl);
     $('freeze-status').textContent = 'Frozen — the chord is now a cloud. Stop ends it.';
   };
@@ -251,10 +252,10 @@ function boot() {
     try {
       if (kind === 'slowed') {
         const rate = parseFloat($('slow-rate').value);
-        const buf = await renderSlowedTape(cfg, rate, 1, rollModel.notes);
+        const buf = await renderSlowedTape(cfg, rate, 1, rollModel.notes, mixState);
         download(encodeWAV(buf), `slowreel-${worldId}-slowed.wav`);
       } else {
-        const raw = await renderTape(cfg, 1, rollModel.notes);
+        const raw = await renderTape(cfg, 1, rollModel.notes, mixState);
         const norm = await normalizeLUFS(actx, raw, -15);
         if (kind === 'wav') download(encodeWAV(norm.buffer), `slowreel-${worldId}.wav`);
         else download(encodeMP3(norm.buffer), `slowreel-${worldId}.mp3`);
@@ -328,6 +329,15 @@ function boot() {
   $('ly-piano').onchange = e => { cfg.piano = e.target.checked; };
   $('ly-pluck').onchange = e => { cfg.pluck = e.target.checked; };
   $('ly-drone').onchange = e => { cfg.drone = e.target.checked; };
+  // ---------------------------------------------------------------- mixer
+  // Sliders write straight into the live engine (audible mid-playback, no
+  // restart) and into mixState, which every export render applies — so what he
+  // hears is what the WAV/MP3 gets. Session-only: a reload returns to the
+  // staged defaults in engine.js DEFAULT_MIX.
+  const mixRows = document.querySelectorAll('#mixer input[type="range"]');
+  function syncMixer() { mixRows.forEach(r => { r.value = mixState[r.dataset.layer]; r.nextElementSibling.textContent = Math.round(mixState[r.dataset.layer]) + '%'; }); }
+  mixRows.forEach(r => { r.oninput = () => { mixState[r.dataset.layer] = +r.value; r.nextElementSibling.textContent = r.value + '%'; if (eng) eng.setMix(mixState, true); }; });
+  syncMixer();
   const ilist = $('inst-list');
   INSTRUMENTS.forEach(({ id, name }) => {
     const b = document.createElement('button'); b.className = 'key sm'; b.textContent = name;
@@ -335,14 +345,14 @@ function boot() {
     b.onclick = () => { selInst = id; document.querySelectorAll('#inst-list .key').forEach(x => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); audition(id); };
     ilist.append(b);
   });
-  function audition(id) { if (!ensureAudio()) return; const t = actx.currentTime + 0.03; playNote(eng, id, 60, 0.7, t, 1.6); playNote(eng, id, 64, 0.6, t + 0.18, 1.6); playNote(eng, id, 67, 0.6, t + 0.36, 2.2); }
+  function audition(id) { if (!ensureAudio()) return; const t = actx.currentTime + 0.03; playNote(eng, id, 60, 0.5, t, 1.6); playNote(eng, id, 64, 0.44, t + 0.18, 1.6); playNote(eng, id, 67, 0.44, t + 0.36, 2.2); }
   const KEYMAP = 'awsedftgyhujkolp;';
   addEventListener('keydown', e => {
     if (e.repeat || e.target.matches('input,select,textarea')) return;
     const i = KEYMAP.indexOf(e.key.toLowerCase()); if (i < 0 || !ensureAudio()) return;
     const scale = scaleMidis(keyPc(cfg.key), cfg.mode, 60, 84);
     const m = scale[Math.min(i, scale.length - 1)]; if (m == null) return;
-    held.set(e.key, playNote(eng, selInst, m, 0.72, actx.currentTime + 0.01, null));
+    held.set(e.key, playNote(eng, selInst, m, 0.55, actx.currentTime + 0.01, null));
     if (recording && driver && driver.playing && !recHeld.has(e.key)) {
       const total = loopBeats(cfg);
       const step = Math.round((Math.max(0, driver.nowBeat()) % total) * 4) % (total * 4);
@@ -387,6 +397,51 @@ function boot() {
       let pk = 0, sq = 0, n = 0;
       for (let ch = 0; ch < 2; ch++) { const d = raw.getChannelData(ch); for (let i = 0; i < d.length; i += 7) { pk = Math.max(pk, Math.abs(d[i])); sq += d[i] * d[i]; n++; } }
       return { peak: +pk.toFixed(4), rms: +Math.sqrt(sq / n).toFixed(5), lufs: +measureLUFS(raw).toFixed(1), seconds: +raw.duration.toFixed(1) };
+    },
+    mix: () => ({ ...mixState }),
+    setMix: m => { Object.assign(mixState, m); syncMixer(); if (eng) eng.setMix(mixState, true); },
+    // Full layers-on tape render with an explicit mix (defaults to the live mixState).
+    async testMix(over = {}, mix = null, notes = []) {
+      const c2 = { key: 'A', mode: 'dorian', bpm: 70, progression: 'hope', chordBars: 2, seed: 7,
+        pad: 'warm-pad', lead: 'violin-lead', strings: true, piano: true, pluck: true, drone: true,
+        texture: 'room', space: 'hall', melt: 0.55, crackle: true, ...over };
+      const raw = await renderTape(c2, 1, notes, mix || { ...mixState });
+      let pk = 0, sq = 0, n = 0;
+      for (let ch = 0; ch < 2; ch++) { const d = raw.getChannelData(ch); for (let i = 0; i < d.length; i++) { pk = Math.max(pk, Math.abs(d[i])); sq += d[i] * d[i]; n++; } }
+      return { peak: +pk.toFixed(4), rms: +Math.sqrt(sq / n).toFixed(4), lufs: +measureLUFS(raw).toFixed(1) };
+    },
+    // The full export path exactly as the Export buttons run it: render with the
+    // live mix, then normalize — returns the normalized LUFS and peak.
+    async testExport() {
+      const raw = await renderTape({ ...cfg, chordBars: 1 }, 1, rollModel.notes, mixState);
+      const norm = await normalizeLUFS(ensureCtx(), raw, -15);
+      let pk = 0; for (let ch = 0; ch < 2; ch++) { const d = norm.buffer.getChannelData(ch); for (let i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i])); }
+      return { lufs: +measureLUFS(norm.buffer).toFixed(2), peak: +pk.toFixed(3), gainDb: +norm.gainDb.toFixed(1) };
+    },
+    // Breathe proof rig: a long warm-pad chord with two short violin notes at
+    // 3 s and 6 s, rendered at a given Breathe %. Returns 0.25 s windowed RMS so
+    // the dip around the onsets can be measured (render lead-only / pad-only
+    // variants to subtract the violin's own energy).
+    async testDuck(breathePct, { lead = true, pad = true } = {}) {
+      const off = new OfflineAudioContext(2, 10 * 48000, 48000);
+      // Seed Math.random while the engine builds its IRs/noise, so separate
+      // renders (mix vs lead-only) share identical rooms and can be subtracted.
+      const realRandom = Math.random; let seed = 1234567;
+      Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      const e2 = new Engine(off);
+      Math.random = realRandom;
+      e2.setMelt(0.3); e2.setSpace('hall');
+      e2.applyMix({ ...DEFAULT_MIX, breathe: breathePct });
+      if (pad) [48, 52, 55, 59].forEach(m => playNote(e2, 'warm-pad', m, 0.75, 0.1, 9.5));
+      if (lead) { playNote(e2, 'violin-lead', 84, 0.9, 3.0, 0.25); playNote(e2, 'violin-lead', 81, 0.9, 6.0, 0.25); }
+      const buf = await off.startRendering();
+      const d0 = buf.getChannelData(0), d1 = buf.getChannelData(1), sr = buf.sampleRate, out = [];
+      for (let s = 0; s + 0.25 <= buf.duration; s += 0.25) {
+        let sq = 0, n = 0;
+        for (let i = Math.floor(s * sr); i < Math.floor((s + 0.25) * sr); i += 3) { const v = (d0[i] + d1[i]) / 2; sq += v * v; n++; }
+        out.push(+Math.sqrt(sq / n).toFixed(4));
+      }
+      return out;
     },
     cfg: () => cfg, worlds: WORLDS.map(w => w.id), instruments: INSTRUMENTS.map(i => i.id),
     play: (endless = true) => startDriver(endless), stop: () => stopAll(), level: () => (eng ? eng.level() : null),
