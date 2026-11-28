@@ -70,6 +70,12 @@ export class Driver {
     this.timer = setInterval(() => this.pump(), 42);
     this.pump();
   }
+  // Fractional beat position interpolated from the audio clock (the pump only advances
+  // in whole beats). Live capture uses this to timestamp played notes against the pass.
+  nowBeat() {
+    if (!this.playing || this.startTime == null) return -1;
+    return (this.eng.ctx.currentTime - this.startTime) / (60 / this.cfg.bpm);
+  }
   pump() {
     if (!this.playing) return;
     const c = this.eng.ctx, spb = 60 / this.cfg.bpm, ahead = c.currentTime + 0.18;

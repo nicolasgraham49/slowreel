@@ -51,6 +51,8 @@ function boot() {
   let selInst = 'violin-lead';
   let roll = null;
   const clouds = new Set(); const held = new Map();
+  // live record state: QWERTY notes captured into the roll while a driver runs
+  let recording = false; const recHeld = new Map(); let recTimer = null;
   let songCache = new Map();
 
   function applyWorld(w) {
@@ -80,6 +82,7 @@ function boot() {
     } catch (e) { toast('Audio could not start: ' + e.message); return false; }
   }
   function stopAll() {
+    finishCapture(); // stopping playback ends any live capture, closing held notes
     if (driver) { driver.stop(); driver = null; }
     clouds.forEach(cl => cl.stop()); clouds.clear();
     stopSong();
@@ -97,6 +100,43 @@ function boot() {
   $('btn-river').onclick = () => startDriver(true);
   $('btn-tape').onclick = () => startDriver(false);
   $('btn-stop').onclick = () => { stopAll(); if (roll) roll.setPlayStep(-1); };
+
+  // ---------------------------------------------------------------- live record
+  // Press ● Record: if nothing is playing, the tape starts so there is always a clock.
+  // Every QWERTY note played is then written into rollModel.notes at the driver's live
+  // beat position (Driver.nowBeat, from the audio clock), quantized to the 16th grid and
+  // wrapped within the pass; its length is the held duration in steps. Captured notes are
+  // ordinary roll notes — "Play my tape" replays them and every export already includes
+  // rollModel.notes. Toggling Record off, pressing Stop, or the tape ending on its own
+  // all finish the capture and close any held note.
+  const recBtns = [$('btn-rec'), $('btn-rec-roll')];
+  function recLenSteps(downCtx) { return Math.max(1, Math.round((actx.currentTime - downCtx) / (60 / cfg.bpm) * 4)); }
+  function updateRecBtns() {
+    recBtns.forEach(b => { if (!b) return; b.classList.toggle('on', recording); b.setAttribute('aria-pressed', String(recording)); b.textContent = recording ? '● Recording — play your keys' : '● Record'; });
+  }
+  function finishCapture() {
+    if (!recording) return;
+    recording = false;
+    if (recTimer) { clearInterval(recTimer); recTimer = null; }
+    if (actx) recHeld.forEach(en => { en.note.len = recLenSteps(en.downCtx); });
+    recHeld.clear();
+    updateRecBtns();
+    if (roll) roll.draw();
+  }
+  function recTick() {
+    if (!recording) return;
+    if (!driver || !driver.playing) { finishCapture(); return; } // the tape ended by itself
+    if (recHeld.size) { recHeld.forEach(en => { en.note.len = recLenSteps(en.downCtx); }); if (roll) roll.draw(); }
+  }
+  function toggleRecord() {
+    if (recording) { finishCapture(); toast('Record off — what you played is in the roll.'); return; }
+    if (!ensureAudio()) return;
+    if (!driver || !driver.playing) startDriver(false);
+    recording = true; updateRecBtns();
+    recTimer = setInterval(recTick, 100);
+    toast('● Recording — play your QWERTY keys; your notes land in the piano roll.');
+  }
+  recBtns.forEach(b => { if (b) b.onclick = toggleRecord; });
 
   // ---------------------------------------------------------------- worlds + simple view
   const wbox = $('worlds');
@@ -303,8 +343,25 @@ function boot() {
     const scale = scaleMidis(keyPc(cfg.key), cfg.mode, 60, 84);
     const m = scale[Math.min(i, scale.length - 1)]; if (m == null) return;
     held.set(e.key, playNote(eng, selInst, m, 0.72, actx.currentTime + 0.01, null));
+    if (recording && driver && driver.playing && !recHeld.has(e.key)) {
+      const total = loopBeats(cfg);
+      const step = Math.round((Math.max(0, driver.nowBeat()) % total) * 4) % (total * 4);
+      const liveNotes = new Set([...recHeld.values()].map(en => en.note));
+      for (let j = rollModel.notes.length - 1; j >= 0; j--) { // re-recording the same note replaces it
+        const n = rollModel.notes[j];
+        if (n.step === step && n.midi === m && n.inst === selInst && !liveNotes.has(n)) rollModel.notes.splice(j, 1);
+      }
+      const note = { step, midi: m, len: 1, inst: selInst };
+      rollModel.notes.push(note);
+      recHeld.set(e.key, { note, downCtx: actx.currentTime });
+      if (roll) roll.draw();
+    }
   });
-  addEventListener('keyup', e => { const h = held.get(e.key); if (h) { h.stop(actx.currentTime); held.delete(e.key); } });
+  addEventListener('keyup', e => {
+    const h = held.get(e.key); if (h) { h.stop(actx.currentTime); held.delete(e.key); }
+    const en = recHeld.get(e.key);
+    if (en) { en.note.len = recLenSteps(en.downCtx); recHeld.delete(e.key); if (roll) roll.draw(); }
+  });
   const hp = new URLSearchParams(location.hash.slice(1));
   applyWorld(worldById(hp.get('w') || 'first-light'));
   if (hp.get('view') === 'studio') setView(false);
@@ -333,5 +390,7 @@ function boot() {
     },
     cfg: () => cfg, worlds: WORLDS.map(w => w.id), instruments: INSTRUMENTS.map(i => i.id),
     play: (endless = true) => startDriver(endless), stop: () => stopAll(), level: () => (eng ? eng.level() : null),
+    rollNotes: () => rollModel.notes.map(n => ({ ...n })),
+    recState: () => ({ recording, playing: !!(driver && driver.playing), selInst }),
   };
 }
