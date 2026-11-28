@@ -32,6 +32,11 @@ body {
 .key.sm { padding: 5px 10px; font-size: 13px; }
 .key[aria-pressed="true"] { background: linear-gradient(180deg, #e8b34b, #c9962e); color: #fff8ea; }
 .key.on { background: linear-gradient(180deg, #d98a80, #c96f4a); color: #fff5ee; border-color: #a8542f; }
+.key.rec.on {
+  background: linear-gradient(180deg, #d84f3d, #b3311f); color: #fff5ee; border-color: #8f2413;
+  animation: recpulse 1.2s ease-in-out infinite;
+}
+@keyframes recpulse { 50% { box-shadow: 0 0 0 6px rgba(211, 60, 35, 0.16); } }
 .meter { width: 90px; height: 10px; background: rgba(122, 82, 30, 0.15); border-radius: 6px; overflow: hidden; }
 .meter i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--gold), var(--terra)); transition: width 0.08s linear; }
 .card {
