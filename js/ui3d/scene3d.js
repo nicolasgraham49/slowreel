@@ -16,11 +16,11 @@ const PAR_X = 70, PAR_Y = 26;   // parallax travel of the eye (px)
 const NICHE_DEPTH = 84, BEVEL = 6, BEVEL_T = 7;
 
 const C = {
-  // Midnight tape: a charcoal / ink-blue machine in a dark room, brushed-metal reels, amber lamp and VU light
-  slab: 0x1B2129, niche: 0x0E1318, wood: 0x5A3A25, mint: 0x3A2A1F,
-  cream: 0xAEB4BB, hub: 0xC9CED3, signal: 0xF0622A, pack: 0x3A2E28, tape: 0x5E4A3E,
-  steel: 0xB8BEC4, ink: 0x15191E, skirt: 0x101317, cap: 0x4C535C,
-  saffron: 0xF4B03A, cobalt: 0x4F73E0, leaf: 0x3FBF88,
+  // Golden Hour: a warm cream clay machine at dusk, brushed-brass reels, amber lamp and VU light
+  slab: 0xF3E5C6, niche: 0x4A3421, wood: 0x7A5230, mint: 0x3A2A1F,
+  cream: 0xF7ECD2, hub: 0xE8D5B0, signal: 0xF0622A, pack: 0x5A4636, tape: 0x6E5138,
+  steel: 0xD9C096, ink: 0x43301D, skirt: 0xB98F4A, cap: 0xEBD3A0,
+  saffron: 0xF4B03A, cobalt: 0x6E8FB8, leaf: 0x4E9A5F,
   fox: 0xEE8A4E, foxCream: 0xFBF1E4, foxDark: 0x3B2B27,
   terracotta: 0xD9A27A, plant: 0x5FAE7E, plant2: 0x86C99A,
 };
@@ -78,7 +78,7 @@ export function createStudioScene({ canvas, width, height, dpr = 1, layout, soft
   // soft studio reflections, only on the glossy parts (clay stays matte, as in the portfolio diorama)
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshBasicMaterial({ color: 0x1A2027, side: THREE.BackSide })));
+  envScene.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshBasicMaterial({ color: 0x3A2A1C, side: THREE.BackSide })));
   const panel = (c, x, y, z, s) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s * 0.6), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); envScene.add(m); };
   panel(0xb0884f, -3, 4, 2, 5); panel(0x4a5f8a, 4, 2, 3, 4); panel(0x6a717a, 0, 4.8, -1, 6);
   const ENV = pmrem.fromScene(envScene, 0.04).texture;
@@ -145,16 +145,16 @@ export function createStudioScene({ canvas, width, height, dpr = 1, layout, soft
   }
 
   // ---------------------------------------------------------------- lights (fixed; positions follow the layout)
-  const hemi = new THREE.HemisphereLight(0xa8bce6, 0x2a1d12, 0.62); scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xc6d4ff, 1.05); key.castShadow = true;
+  const hemi = new THREE.HemisphereLight(0xFFE3AE, 0x6B4A2A, 0.62); scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xFFE9C4, 1.05); key.castShadow = true;
   key.shadow.mapSize.set(soft ? 1024 : 2048, soft ? 256 : 512); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.6; key.shadow.radius = 3;
   scene.add(key, key.target);
-  const fill = new THREE.DirectionalLight(0x7f9ad6, 0.38); scene.add(fill, fill.target);
+  const fill = new THREE.DirectionalLight(0xE8B4B8, 0.38); scene.add(fill, fill.target);
   const spill = new THREE.PointLight(0xffc48a, 0, 900, 1.2); scene.add(spill);     // lamplight spilling out of the niche onto the face
   const lamp = new THREE.SpotLight(0xffb36a, 0, 600, 1.15, 0.9, 1); lamp.castShadow = true;
   lamp.shadow.mapSize.set(soft ? 256 : 512, soft ? 256 : 512); lamp.shadow.bias = -0.002; lamp.shadow.normalBias = 0.4; lamp.shadow.radius = 4; lamp.shadow.camera.near = 4; lamp.shadow.camera.far = 500;
   scene.add(lamp, lamp.target);
-  const nicheFill = new THREE.PointLight(0x9fc0ff, 0, 400, 1.4); scene.add(nicheFill);   // cool bounce inside the niche
+  const nicheFill = new THREE.PointLight(0xFFD9A0, 0, 400, 1.4); scene.add(nicheFill);   // warm bounce inside the niche
 
   // ---------------------------------------------------------------- state
   let W = width, H = height, L = layout, content = null, parts = {};
@@ -183,7 +183,7 @@ export function createStudioScene({ canvas, width, height, dpr = 1, layout, soft
     const slabGeo = new THREE.ExtrudeGeometry(sh, { depth: 2, bevelEnabled: true, bevelThickness: BEVEL_T, bevelSize: BEVEL, bevelSegments: soft ? 3 : 5, curveSegments: soft ? 6 : 10 });
     const slab = add(content, slabGeo, clay(C.slab, { roughness: 0.48, metalness: 0.28, gloss: true }), 0, 0, -(2 + BEVEL_T), { cast: false });
     // a fine seam line under the deck's top lip, like a painted metal panel joint (very subtle)
-    add(content, new THREE.BoxGeometry(W - 60, 0.6, 0.4), clay(0x2E3640), W / 2, H - 15, 0.2, { cast: false });
+    add(content, new THREE.BoxGeometry(W - 60, 0.6, 0.4), clay(0xC9AE7F), W / 2, H - 15, 0.2, { cast: false });
     void slab;
     if (n) buildNiche(n);
     // knob bodies under the DOM knobs (the DOM keeps the value arc, the ticks and the indicator line)
@@ -255,7 +255,7 @@ export function createStudioScene({ canvas, width, height, dpr = 1, layout, soft
         hp.absarc(0, 0, R * 0.8, a0, a0 + 1.25, false); hp.absarc(0, 0, R * 0.42, a0 + 1.25, a0, true); flShape.holes.push(hp); }
       const flG = new THREE.ExtrudeGeometry(flShape, { depth: 0.8, bevelEnabled: true, bevelThickness: 0.7, bevelSize: 0.6, bevelSegments: 2, curveSegments: soft ? 16 : 28 });
       add(rg, flG, clay(C.cream, { roughness: 0.32, metalness: 0.6, gloss: true }), 0, 0, 0);
-      add(rg, flG, clay(0x8E959D, { roughness: 0.4, metalness: 0.5 }), 0, 0, -9);
+      add(rg, flG, clay(0xC9B083, { roughness: 0.4, metalness: 0.5 }), 0, 0, -9);
       const pack = new THREE.Mesh(CYL, [clay(C.pack, { roughness: 0.45 }), new THREE.MeshStandardMaterial({ map: packCapTex, roughness: 0.4 }), clay(C.pack)]);
       pack.rotation.x = Math.PI / 2; pack.position.z = -4.3; pack.scale.set(R * 0.5, 7.4, R * 0.5); pack.castShadow = pack.receiveShadow = true; rg.add(pack);
       add(rg, CYL, clay(C.hub, { roughness: 0.4, gloss: true }), 0, 0, -1.5, { rx: Math.PI / 2, s: [R * 0.25, 9, R * 0.25] });
@@ -266,7 +266,7 @@ export function createStudioScene({ canvas, width, height, dpr = 1, layout, soft
     };
     parts.L = mkReel(rxL); parts.R = mkReel(rxR); parts.R0 = R; parts.rx = [rxL, rxR]; parts.cy = cy; parts.reelZ = reelZ;
     // a small deck plate the reels are mounted on (reads as the machine inside the window)
-    add(g, roundedBox(R * 4.9, R * 2.5 + 12, 6, 2, 6), clay(0x1A2028, { roughness: 0.6 }), at.reels, cy - 5, zb + 3, { cast: false });
+    add(g, roundedBox(R * 4.9, R * 2.5 + 12, 6, 2, 6), clay(0x5A4028, { roughness: 0.6 }), at.reels, cy - 5, zb + 3, { cast: false });
     // tape path: packs -> guide rollers -> head -> guide rollers
     const gy = floorY + Math.max(7, ih * 0.1), gL = at.reels - R * 0.72, gR = at.reels + R * 0.72;
     parts.gy = gy; parts.gL = gL; parts.gR = gR;
@@ -286,7 +286,7 @@ export function createStudioScene({ canvas, width, height, dpr = 1, layout, soft
       const fw = vw - 8 * fs, fh = vh - 13 * fs;
       add(vg, PLANE, faceMat, 0, 2.5 * fs, 9.1, { s: [fw, fh, 1], cast: false });
       const piv = new THREE.Group(); piv.position.set(0, 2.5 * fs - fh / 2 - fh * 0.42, 9.6); vg.add(piv);
-      add(piv, new THREE.BoxGeometry(0.9, fh * 1.25, 0.4), new THREE.MeshBasicMaterial({ color: 0x1b1f22 }), 0, fh * 0.625, 0, { cast: false, recv: false });
+      add(piv, new THREE.BoxGeometry(0.9, fh * 1.25, 0.4), new THREE.MeshBasicMaterial({ color: 0x43301D }), 0, fh * 0.625, 0, { cast: false, recv: false });
       add(vg, roundedBox(vw - 2, 9 * fs, 3, 1, 1.4), clay(C.ink, { roughness: 0.45 }), 0, -vh / 2 + 4.5 * fs, 9.8, { cast: false });   // lip hides the pivot
       const led = add(vg, SPHERE, new THREE.MeshBasicMaterial({ color: 0x5a2a20, toneMapped: false }), vw / 2 - 6 * fs, -vh / 2 + 4.5 * fs, 11.6, { s: 1.4 * fs, cast: false });
       parts.vu = { piv, faceMat, led, glow: glowPlane(vg, 0xffc27a, 0, 2.5 * fs, 10.2, vw * 1.6, vh * 1.5) };
