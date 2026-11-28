@@ -29,7 +29,7 @@
 .vz-cinema { --g-ink: #EEF0EA; --g-dim: #8E9894; --g-line: rgba(255,255,255,.09);
   margin: 14px 0 14px 14px; border-radius: 14px; min-height: 0; min-width: 0; color: var(--g-ink); padding: 18px 20px 16px;
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 14px;
-  background: radial-gradient(120% 70% at 50% 0%, #1A1712 0%, #0B0D10 55%, #060709 100%);
+  background: radial-gradient(120% 70% at 50% 0%, #3A2417 0%, #241610 55%, #170D08 100%);
   box-shadow: inset 0 2px 8px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.05), 0 1px 0 var(--seam-hi); }
 .vz-eyebrow { font: 600 10px/1 var(--f-sans); letter-spacing: .18em; text-transform: uppercase; color: var(--g-dim); }
 .vz-hero-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; min-width: 0; }
@@ -43,7 +43,7 @@
 .vz-badge { height: 22px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 11px; font-size: 10.5px; color: #C9D0CC; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px var(--g-line); }
 @keyframes vz-blink { 50% { opacity: .35; } }
 .vz-stage { position: relative; min-height: 0; display: grid; place-items: center; border-radius: 10px; overflow: hidden;
-  background: radial-gradient(ellipse at 50% 42%, #171C20, #060708 78%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
+  background: radial-gradient(ellipse at 50% 42%, #332216, #150D08 78%); box-shadow: inset 0 0 0 1px rgba(255,235,200,.06); }
 .vz-canvas { display: grid; place-items: center; width: 100%; height: 100%; }
 .vz-canvas[hidden], .vz-stage .vz-canvas:empty { display: none; }
 .vz-stage canvas { display: block; border-radius: 6px; box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 24px 60px rgba(0,0,0,.65); transition: opacity .35s var(--ease); }
@@ -92,7 +92,7 @@
 .vz-card:disabled { opacity: .5; }
 
 /* ---- the export screen: the frame being rendered, like a film being printed */
-.vz-render { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 16px; padding: 20px 22px 18px; background: radial-gradient(ellipse at 50% 35%, #12161A, #050607 80%); }
+.vz-render { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 16px; padding: 20px 22px 18px; background: radial-gradient(ellipse at 50% 35%, #2E1E12, #140C07 80%); }
 .vz-render[hidden] { display: none; }
 .vz-r-frame { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; }
 .vz-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .6s var(--ease);
@@ -192,7 +192,7 @@ html.vmaker-on .pconly { display: none !important; }
 .vm-song[aria-pressed="true"] .mono { color: #D9B57E; }
 .vm-import { min-height: 46px; font-size: 13px; cursor: pointer; }
 .vm-import:focus-within { box-shadow: var(--focus); }
-.vm-stage { height: min(58vh, 500px); display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #1d1640, #0d0b1f 75%); }
+.vm-stage { height: min(58vh, 500px); display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #40262B, #1D0F0C 75%); }
 .vm-stage canvas { display: block; border-radius: 4px; }
 .vm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .vm-row .key { min-height: 42px; }
