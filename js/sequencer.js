@@ -44,7 +44,7 @@ export function chordEvents(cfg, chordIdx, pass = 0) {
         : scale.reduce((a, b) => Math.abs(b - prev) < Math.abs(a - prev) ? b : a, scale[0]);
       prev = m;
       const dur = 2 + R() * 4;
-      ev.push({ beat: at, inst: cfg.lead, midi: m, vel: 0.5 + R() * 0.28, dur });
+      ev.push({ beat: at, inst: cfg.lead, midi: m, vel: 0.5 + R() * 0.28, dur, lead: true });
       at += dur + 0.5 + R() * 3;
     }
   }
@@ -54,7 +54,7 @@ export function passEvents(cfg, pass = 0, rollNotes = []) {
   const prog = progById(cfg.progression);
   let ev = [];
   for (let i = 0; i < prog.chords.length; i++) ev = ev.concat(chordEvents(cfg, i, pass));
-  rollNotes.forEach(n => ev.push({ beat: n.step / 4, inst: n.inst, midi: n.midi, vel: 0.72, dur: n.len / 4 }));
+  rollNotes.forEach(n => ev.push({ beat: n.step / 4, inst: n.inst, midi: n.midi, vel: 0.72, dur: n.len / 4, roll: true }));
   return ev.sort((a, b) => a.beat - b.beat);
 }
 // Realtime driver with lookahead; loops the progression (river = endless passes, new seeds each pass).
@@ -86,7 +86,7 @@ export class Driver {
       if (t > ahead) break;
       const evs = this.events.filter(e => Math.abs(e.beat - this.nextBeat) < 0.001);
       evs.forEach(e => {
-        try { this.handles.push(playNote(this.eng, e.inst, e.midi, e.vel, Math.max(t, c.currentTime + 0.01), e.dur * spb)); } catch {}
+        try { this.handles.push(playNote(this.eng, e.inst, e.midi, e.vel, Math.max(t, c.currentTime + 0.01), e.dur * spb, e.roll ? 'roll' : e.lead ? 'lead' : undefined)); } catch {}
       });
       if (this.onBeat) this.onBeat(this.nextBeat, this.pass);
       this.nextBeat++;
@@ -108,7 +108,7 @@ export function scheduleOffline(eng, cfg, passes, rollNotes = []) {
   const spb = 60 / cfg.bpm;
   for (let p = 0; p < passes; p++) {
     const evs = passEvents(cfg, p, rollNotes);
-    for (const e of evs) playNote(eng, e.inst, e.midi, e.vel, 0.05 + (p * loopBeats(cfg) + e.beat) * spb, e.dur * spb);
+    for (const e of evs) playNote(eng, e.inst, e.midi, e.vel, 0.05 + (p * loopBeats(cfg) + e.beat) * spb, e.dur * spb, e.roll ? 'roll' : e.lead ? 'lead' : undefined);
   }
   return passes * loopBeats(cfg) * spb;
 }
