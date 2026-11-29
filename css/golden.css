@@ -78,6 +78,67 @@ input[type="range"] { width: 100%; accent-color: var(--gold); height: 28px; }
 .rollwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin-top: 10px; background: #fdf6e9; }
 .rollwrap canvas { display: block; }
 .foot { text-align: center; color: var(--ink2); font-size: 12.5px; margin-top: 22px; }
+.spacer { flex: 1; }
+/* ---- the studio: a physical-feeling 3D desk (CSS 3D only, no WebGL) --------
+   Perspective lives on the two containers; the tilt transform is applied by JS
+   only to the brand bar and the studio deck — panels that hold buttons and
+   inputs. Nothing that holds a canvas is ever transformed, so lane/roll
+   pointer math stays exact. Depth elsewhere is layered shadow + gloss. */
+.app, #view-studio { perspective: 1600px; perspective-origin: 50% -20%; }
+.studiodeck {
+  position: relative; margin-top: 16px; padding: 16px 18px 14px; border-radius: 20px;
+  background: linear-gradient(165deg, #fffdf6 0%, #f7e7c8 55%, #efcf9e 100%);
+  border: 1px solid rgba(150, 110, 50, 0.35);
+  box-shadow: 0 24px 44px rgba(122, 82, 30, 0.22), 0 6px 14px rgba(122, 82, 30, 0.14), inset 0 1px 0 #fffdf6, inset 0 -10px 22px rgba(201, 150, 46, 0.10);
+  transform-style: preserve-3d;
+}
+.studiodeck::after { /* glass sheen across the deck */
+  content: ""; position: absolute; inset: 0; border-radius: 20px; pointer-events: none;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.06) 34%, rgba(255, 255, 255, 0) 55%);
+}
+.deck-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.deck-title { font-family: Georgia, serif; font-size: 27px; letter-spacing: 0.4px; }
+.deck-sub { font-size: 12px; color: var(--ink2); letter-spacing: 0.6px; text-transform: uppercase; margin-top: 2px; }
+.deck-transport { align-items: center; }
+.deck-pos { font-size: 13px; color: var(--ink2); min-width: 92px; font-variant-numeric: tabular-nums; }
+.deck-row { margin-top: 12px; }
+.deck-row input[type="number"] { width: 64px; }
+.deck-melt { flex: 1; min-width: 150px; }
+.deck-melt input[type="range"] { flex: 1; width: auto; }
+.brandbar { transform-style: preserve-3d; }
+/* track panels: raised slabs with a lit top edge and a deep soft shadow */
+.track {
+  margin-top: 14px; border: 1px solid rgba(150, 110, 50, 0.3); border-radius: 16px; overflow: hidden;
+  background: linear-gradient(180deg, #fffcf4, #f9edd4);
+  box-shadow: 0 16px 30px rgba(122, 82, 30, 0.16), 0 4px 9px rgba(122, 82, 30, 0.10), inset 0 1px 0 #fffdf6;
+}
+.track.selected { outline: 2px solid rgba(201, 150, 46, 0.55); }
+.track.armed { outline: 2px solid rgba(211, 60, 35, 0.55); }
+.track-head {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 9px 12px;
+  background: linear-gradient(180deg, rgba(255, 253, 246, 0.9), rgba(243, 227, 194, 0.65));
+  border-bottom: 1px solid var(--line);
+}
+.tchip { width: 22px; height: 22px; border-radius: 7px; border: 1px solid rgba(122, 82, 30, 0.35); cursor: pointer; box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.65), 0 2px 5px rgba(122, 82, 30, 0.25); flex: 0 0 auto; }
+.tname {
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: transparent;
+  border: 1px solid transparent; border-radius: 8px; padding: 5px 7px; width: 130px;
+}
+.tname:hover, .tname:focus { border-color: var(--line); background: #fffdf6; }
+.tinst { max-width: 215px; }
+.trate { max-width: 110px; }
+.tvol { flex: 0 1 130px; width: auto !important; }
+.tvolb { font-size: 12.5px; color: var(--ink2); min-width: 38px; }
+.tbtn.on { background: linear-gradient(180deg, #e8b34b, #c9962e); color: #fff8ea; }
+.tbtn.arm-on { background: linear-gradient(180deg, #d84f3d, #b3311f); color: #fff5ee; border-color: #8f2413; animation: recpulse 1.2s ease-in-out infinite; }
+/* the lane well: recessed into the slab, inner shadow on the top edge */
+.lanewrap {
+  overflow-x: auto; background: #fdf6e9;
+  box-shadow: inset 0 3px 10px rgba(122, 82, 30, 0.20), inset 0 -1px 0 rgba(255, 253, 246, 0.8);
+}
+.lane { display: block; touch-action: none; cursor: crosshair; }
+.trackcard { overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .key.rec.on, .tbtn.arm-on { animation: none; } }
 .toast {
   position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #4a3421; color: #fdf6e9;
   padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity 0.25s;
