@@ -32,27 +32,27 @@ export class Lane {
   draw() {
     const p = this.env.getProject(), { rows, steps } = this.geometry(), c = this.ctx, t = this.track;
     const W = this.cv.width, H = this.cv.height, top = this.rulerH;
-    c.fillStyle = '#fdf6e9'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#11151B'; c.fillRect(0, 0, W, H);
     // ruler: bar numbers + bar lines
-    c.fillStyle = 'rgba(201,150,46,0.10)'; c.fillRect(0, 0, W, top);
-    c.fillStyle = '#7a5c38'; c.font = '9px sans-serif'; c.textAlign = 'left';
+    c.fillStyle = 'rgba(245,165,36,0.07)'; c.fillRect(0, 0, W, top);
+    c.fillStyle = '#9A9387'; c.font = '9px "IBM Plex Mono", monospace'; c.textAlign = 'left';
     for (let b = 0; b < p.bars; b++) c.fillText(String(b + 1), b * STEPS_PER_BAR * this.stepW + 3, top - 4);
     // loop brace shading (outside the loop is dimmed)
     if (p.loop && p.loop.on) {
-      c.fillStyle = 'rgba(90,60,20,0.13)';
+      c.fillStyle = 'rgba(0,0,0,0.38)';
       c.fillRect(0, top, p.loop.startBar * STEPS_PER_BAR * this.stepW, H - top);
       c.fillRect(p.loop.endBar * STEPS_PER_BAR * this.stepW, top, W - p.loop.endBar * STEPS_PER_BAR * this.stepW, H - top);
-      c.strokeStyle = 'rgba(201,111,74,0.65)'; c.lineWidth = 1.5;
+      c.strokeStyle = 'rgba(240,98,42,0.7)'; c.lineWidth = 1.5;
       [p.loop.startBar, p.loop.endBar].forEach(b => { const x = b * STEPS_PER_BAR * this.stepW; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); });
       c.lineWidth = 1;
     }
     // rows
     rows.forEach((m, r) => {
-      if (m % 12 === keyPc(p.key)) { c.fillStyle = 'rgba(201,150,46,0.12)'; c.fillRect(0, top + r * this.rowH, W, this.rowH); }
-      c.strokeStyle = 'rgba(120,90,40,0.08)'; c.beginPath(); c.moveTo(0, top + r * this.rowH); c.lineTo(W, top + r * this.rowH); c.stroke();
+      if (m % 12 === keyPc(p.key)) { c.fillStyle = 'rgba(245,165,36,0.06)'; c.fillRect(0, top + r * this.rowH, W, this.rowH); }
+      c.strokeStyle = 'rgba(196,214,236,0.05)'; c.beginPath(); c.moveTo(0, top + r * this.rowH); c.lineTo(W, top + r * this.rowH); c.stroke();
     });
     for (let s = 0; s < steps; s += 4) {
-      c.strokeStyle = s % 16 === 0 ? 'rgba(120,90,40,0.25)' : 'rgba(120,90,40,0.09)';
+      c.strokeStyle = s % 16 === 0 ? 'rgba(196,214,236,0.16)' : 'rgba(196,214,236,0.05)';
       c.beginPath(); c.moveTo(s * this.stepW, top); c.lineTo(s * this.stepW, H); c.stroke();
     }
     if (t.kind === 'audio') this.drawClip(c, rows, top, H);
@@ -68,13 +68,13 @@ export class Lane {
       });
     }
     if (this.playStep >= 0) {
-      c.save(); c.shadowColor = 'rgba(201,111,74,0.8)'; c.shadowBlur = 6;
-      c.fillStyle = 'rgba(201,111,74,0.85)'; c.fillRect(this.playStep * this.stepW - 1, 0, 2.5, H); c.restore();
+      c.save(); c.shadowColor = 'rgba(240,98,42,0.8)'; c.shadowBlur = 6;
+      c.fillStyle = 'rgba(240,98,42,0.9)'; c.fillRect(this.playStep * this.stepW - 1, 0, 2.5, H); c.restore();
     }
   }
   drawClip(c, rows, top, H) {
     const t = this.track; if (!t.clip) {
-      c.fillStyle = 'rgba(122,92,56,0.45)'; c.font = '12px sans-serif';
+      c.fillStyle = 'rgba(239,231,217,0.42)'; c.font = '12px Archivo, sans-serif';
       c.fillText('Click a bar to place the clip chosen above — your song or recording, in sync with the timeline.', 10, top + 26);
       return;
     }
@@ -85,12 +85,12 @@ export class Lane {
     const y = top + 6, h = H - top - 12;
     const grad = c.createLinearGradient(x, y, x, y + h);
     const missing = this.env.clipMissing && this.env.clipMissing(t);
-    grad.addColorStop(0, missing ? '#b9a888' : '#e8b34b'); grad.addColorStop(1, missing ? '#9a8a6c' : '#c96f4a');
+    grad.addColorStop(0, missing ? '#5A626C' : '#F5A524'); grad.addColorStop(1, missing ? '#363C44' : '#F0622A');
     c.fillStyle = grad; c.globalAlpha = t.mute ? 0.35 : 0.9;
     c.beginPath(); c.roundRect(x + 1, y, w - 2, h, 8); c.fill(); c.globalAlpha = 1;
-    c.strokeStyle = 'rgba(255,253,246,0.35)'; c.lineWidth = 1;
+    c.strokeStyle = 'rgba(244,230,204,0.35)'; c.lineWidth = 1;
     for (let i = 1; i < 6; i++) { const wx = x + (w / 6) * i; c.beginPath(); c.moveTo(wx, y + 5); c.lineTo(wx, y + h - 5); c.stroke(); }
-    c.fillStyle = '#fff8ea'; c.font = '600 12px sans-serif';
+    c.fillStyle = '#FFF3E2'; c.font = '600 12px Archivo, sans-serif';
     const label = (t.clip.name || 'clip') + (t.clip.rate !== 1 ? ' · ' + t.clip.rate + '×' : '') + (missing ? ' · re-import to hear it' : '');
     c.fillText(label, x + 10, y + 20, Math.max(40, w - 16));
   }

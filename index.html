@@ -3,31 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Slowreel — Golden Hour · dreamy ambient studio by nicofoxheart</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%23c9962e'/%3E%3C/svg%3E">
+<title>Slowreel — SR-8 ambient tape studio · for Nicofoxheart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&family=Dela+Gothic+One&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.2L3.6 12.8C1.9 11 1.8 8.2 2.8 6.1L4.4 2.4l4.1 3.1c1.4-.3 2.6.1 3.5.9.9-.8 2.1-1.2 3.5-.9l4.1-3.1 1.6 3.7c1 2.1.9 4.9-.8 6.7z' fill='%23EC4E20'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/golden.css">
 <script src="lib/lame.min.js"></script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-fox" viewBox="0 0 24 24"><path d="M12 21.2L3.6 12.8C1.9 11 1.8 8.2 2.8 6.1L4.4 2.4l4.1 3.1c1.4-.3 2.6.1 3.5.9.9-.8 2.1-1.2 3.5-.9l4.1-3.1 1.6 3.7c1 2.1.9 4.9-.8 6.7z" fill="#EC4E20"/><path d="M12 21.2L8.8 12.6h6.4z" fill="#F7F8F7" opacity=".9"/></symbol>
+  </defs>
+</svg>
+
 <div class="app" id="app">
-  <header class="brandbar">
-    <div class="brand">
-      <svg class="fox" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 4 L16 12 Q20 9 24 12 L34 4 L32 20 Q30 32 20 36 Q10 32 8 20 Z" fill="#c96f4a"/><path d="M20 36 Q14 28 20 22 Q26 28 20 36" fill="#f3dfba"/></svg>
-      <div>
-        <div class="brand-name">Slowreel</div>
-        <div class="brand-sub">Golden Hour · dreamy ambient studio — by nicofoxheart</div>
+  <header class="brandbar deck">
+    <div class="module brand">
+      <div class="brand-name"><svg aria-hidden="true"><use href="#i-fox"/></svg>Slowreel</div>
+      <div class="brand-model">SR-8 ambient tape studio<span>for Nicofoxheart</span></div>
+    </div>
+
+    <div class="module transport-mod" role="group" aria-label="Transport">
+      <div class="transport">
+        <button class="key big" id="btn-river" title="Endless River: Slowreel composes slow ambient with you">▶ Endless River</button>
+        <button class="key big" id="btn-tape" title="Play the tape: the current world plus your piano-roll notes">▶ Play my tape</button>
+        <button class="key big" id="btn-stop" title="Stop everything">■ Stop</button>
+        <button class="key big rec" id="btn-rec" aria-pressed="false" title="Record what you play on the QWERTY keys into the piano roll">● Record</button>
+      </div>
+      <div class="capsrow" aria-hidden="true"><span>River</span><span>Tape</span><span>Stop</span><span>Rec</span></div>
+    </div>
+
+    <div class="module lcd" aria-label="Master level">
+      <div class="glass">
+        <div class="lcd-top"><span class="lcd-k">Master</span><span class="lcd-v mono">−15 LUFS</span></div>
+        <div class="meter" title="Output level"><i id="meter-fill"></i></div>
+        <div class="lcd-bot"><span>Ambient tape</span><span class="mono">SR-8</span></div>
       </div>
     </div>
-    <div class="transport">
-      <button class="key primary" id="btn-river">▶ Endless River</button>
-      <button class="key" id="btn-tape">▶ Play my tape</button>
-      <button class="key" id="btn-stop">■ Stop</button>
-      <button class="key rec" id="btn-rec" aria-pressed="false">● Record</button>
-      <div class="meter" title="Output level"><i id="meter-fill"></i></div>
-    </div>
-    <div class="views">
-      <button class="key sm" id="view-simple-btn" aria-pressed="true">Simple</button>
-      <button class="key sm" id="view-studio-btn" aria-pressed="false">Studio</button>
+
+    <div class="module views-mod">
+      <div class="segk views" role="group" aria-label="View">
+        <button class="key sm" id="view-simple-btn" aria-pressed="true">Simple</button>
+        <button class="key sm" id="view-studio-btn" aria-pressed="false">Studio</button>
+      </div>
+      <div class="capsrow single" aria-hidden="true"><span>View</span></div>
     </div>
   </header>
 
@@ -85,10 +106,10 @@
           <div class="deck-sub">Your arrangement — nothing plays that you didn't put there</div>
         </div>
         <div class="transport deck-transport">
-          <button class="key primary" id="st-play">▶ Play</button>
-          <button class="key" id="st-stop">■ Stop</button>
-          <button class="key rec" id="st-rec" aria-pressed="false">● Record</button>
-          <span class="deck-pos" id="st-pos" title="Playhead position">bar 1 · beat 1</span>
+          <button class="key big primary" id="st-play">▶ Play</button>
+          <button class="key big" id="st-stop">■ Stop</button>
+          <button class="key big rec" id="st-rec" aria-pressed="false">● Record</button>
+          <span class="deck-pos mono" id="st-pos" title="Playhead position">bar 1 · beat 1</span>
         </div>
       </div>
       <div class="row deck-row">
@@ -174,11 +195,14 @@
 </div>
 
 <section class="pconly" id="pconly" hidden aria-labelledby="pc-title">
-  <div class="brand-name2"><svg class="fox" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 4 L16 12 Q20 9 24 12 L34 4 L32 20 Q30 32 20 36 Q10 32 8 20 Z" fill="#c96f4a"/><path d="M20 36 Q14 28 20 22 Q26 28 20 36" fill="#f3dfba"/></svg>Slowreel</div>
-  <div class="pc-window"><canvas id="pc-reels" width="300" height="170" role="img" aria-label="The Slowreel tape reels, resting"></canvas></div>
-  <h1 id="pc-title">Slowreel is made for your computer.</h1>
-  <p>Open this link on your PC.</p>
-  <p class="label">An ambient tape studio for Nicofoxheart</p>
+  <div class="module pc-plate">
+    <div class="brand-name2"><svg aria-hidden="true"><use href="#i-fox"/></svg>Slowreel</div>
+    <div class="brand-model">SR-8 ambient tape studio<span>for Nicofoxheart</span></div>
+    <div class="pc-window"><div class="glass"><canvas id="pc-reels" width="300" height="170" role="img" aria-label="The Slowreel tape reels, resting"></canvas></div></div>
+    <h1 id="pc-title">Slowreel is made for your computer.</h1>
+    <p>Open this link on your PC.</p>
+    <p class="label">An ambient tape studio for Nicofoxheart</p>
+  </div>
 </section>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

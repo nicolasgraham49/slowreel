@@ -284,6 +284,50 @@ Studio shortfalls, honestly:
 - The tilt is deliberately subtle (±3.2°) and desktop-mouse only — depth on touch
   devices comes from the shadows/gloss, not motion.
 
+## Update — RESKIN: Claude-era SR-8 hardware deck over the Studio DAW (after the owner's fourth live session)
+
+The owner asked to go back to the Claude-era design and put the new research there —
+he chose "Claude-era look, new Studio inside". So the Golden Hour cream/gold skin is
+gone and the app now wears the SR-8 hardware-deck language, studied from the last
+Claude-era state (`slowreel-publish-gate-restore/`, read-only): a physical unit —
+orange fox mark (#EC4E20), "Slowreel / SR-8 ambient tape studio / for Nicofoxheart",
+dark graphite panels (#1C2026–#5A626C metal family), machined radial-gradient knobs,
+chunky transport keys with LED dots, an amber LCD "glass" module, caps labels in
+IBM Plex Mono / Archivo small caps, Dela Gothic One punch (Studio title), Fraunces
+italic for the soft sub-line. The deck is modules: brand | transport (caps row under
+the keys) | LCD (Master meter, segmented, in smoked glass) | view segk.
+
+This is a reskin only. Every id, class hook and behavior from the rebuild + Record +
+pass 2 + Studio passes is unchanged: research sound, tracks/lanes/record/loop,
+autosave, audio clips, Idea starter, Bed + Breathe, mixer, Simple view, exports,
+phone gate. Files: `index.html` (deck markup, fonts, branding, gate plate),
+`css/golden.css` (full rewrite in the SR-8 token system; filename kept). The only JS
+touched is color literals where JS itself paints UI surfaces — `js/lane.js` and
+`js/roll.js` canvas palettes (dark lane/well, signal playhead, amber ruler), the
+phone-gate reel drawing and the audio-track chip gradient in `js/app.js`. No logic
+changed anywhere. The 3D tilt survives (brand bar + studio deck only, never a canvas
+panel; off for reduced motion / coarse pointers).
+
+Verification (headless Chromium, local static server): boot console-clean (no page
+errors, no failed app requests); click placed a note in a lane (8 → 9 notes);
+Record captured a QWERTY note into the armed track (4 → 5, state showed
+playing + recording); arrangement export normalized to exactly −15.0 LUFS;
+autosave → reload restored the project identically (tracks, note counts, clip);
+phone gate triggered under Android emulation (pc-only set, gate visible, app hidden,
+studio never booted). Screenshots read by eye: shots/12-claude-studio.png (three
+tracks, notes, armed outline, amber clip block), shots/13-claude-simple.png (the full
+deck + worlds + songs), shots/14-claude-gate.png (hardware plate, graphite reels,
+amber hubs). Note: this sandbox's headless Chromium cannot tunnel to Google Fonts,
+so the screenshots were taken with the font files pre-fetched and served locally to
+the test page only — Archivo / IBM Plex Mono / Dela Gothic One / Fraunces all
+confirmed loaded via document.fonts. The app itself references Google Fonts exactly
+as the Claude-era build did.
+
+One deliberate exception: the music-video export still renders its golden-gradient
+artwork with the terracotta fox heart — that is generated video content, not app
+skin, and re-art-directing it was outside this reskin's scope. Flagged for the owner
+rather than changed silently.
+
 ## Honest limits
 
 - **Audio quality is verified by measurement, not by ear.** Nobody has listened to this build.
