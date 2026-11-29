@@ -60,6 +60,10 @@ export class Engine {
     // --- mixer state (percents) + per-layer taps, created lazily by the player
     this.mix = { ...DEFAULT_MIX }; this.breathe = DEFAULT_MIX.breathe / 100;
     this._taps = {}; MIX_LAYERS.forEach(l => { if (l !== 'master') this._taps[l] = []; });
+    // --- studio track taps: one level+duck pair per arrangement track id, so a
+    // DAW track has its own fader and its own place in the Breathe sidechain
+    // (bed tracks duck; foreground tracks speak). Gains are linear (1 = unity).
+    this._trackTaps = {}; this._trackGain = {}; this._trackBed = {};
     // --- tape modulation bus (wow 0.55 Hz, flutter 5.3 Hz, slow random drift) summed into one gain
     this.detuneSum = c.createGain(); this.detuneSum.gain.value = 0;
     this.wowOsc = c.createOscillator(); this.wowOsc.frequency.value = 0.55;
@@ -173,6 +177,40 @@ export class Engine {
     for (const l in this._taps) this._taps[l].forEach(tp => set(tp.lvl.gain, this.mixGain(l)));
   }
   applyMix(mix) { this.setMix(mix, false); }
+  // A mixer tap for one studio track feeding one destination (its instrument
+  // strip). Same series design as layer taps: level gain, then duck gain.
+  trackTap(id, dest) {
+    if (!this._trackTaps[id]) {
+      const c = this.ctx;
+      const lvl = c.createGain(); lvl.gain.value = this._trackGain[id] ?? 1;
+      const dk = c.createGain(); dk.gain.value = 1;
+      lvl.connect(dk).connect(dest);
+      this._trackTaps[id] = { lvl, dk };
+    }
+    return this._trackTaps[id].lvl;
+  }
+  setTrackGain(id, linear, smooth = false) {
+    this._trackGain[id] = linear;
+    const tp = this._trackTaps[id]; if (!tp) return;
+    if (smooth) tp.lvl.gain.setTargetAtTime(linear, this.ctx.currentTime, 0.03); else tp.lvl.gain.value = linear;
+  }
+  setTrackBed(id, bed) { this._trackBed[id] = !!bed; }
+  // Snapshot a whole arrangement's track state (used by offline renders, where
+  // taps are created during scheduling and read these values as they appear).
+  applyTracks(list) { list.forEach(({ id, gain, bed }) => { this._trackGain[id] = gain; this._trackBed[id] = !!bed; const tp = this._trackTaps[id]; if (tp) tp.lvl.gain.value = gain; }); }
+  // The studio-mode Breathe: a foreground track note dips every track flagged
+  // as bed. Same musical shape and floor as the layer duck above.
+  duckBedTracks(t, amount) {
+    const depth = Math.min(1, Math.max(0, amount)) * this.breathe;
+    if (depth <= 0.003) return;
+    const m = Math.max(0.15, 1 - 0.85 * depth);
+    for (const id in this._trackTaps) {
+      if (!this._trackBed[id]) continue;
+      const dk = this._trackTaps[id].dk.gain;
+      dk.setTargetAtTime(m, t, 0.03);
+      dk.setTargetAtTime(1, t + 0.12, 0.35);
+    }
+  }
   // Sidechain "breathing": a foreground note (piano, melody, the artist's own
   // notes) dips the bed buses — pad, strings, sub drone. Musical shape: ~90 ms
   // dip (τ 30 ms), ~1 s recovery (τ 0.35 s after a short hold). The floor keeps

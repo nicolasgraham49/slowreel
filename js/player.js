@@ -40,6 +40,31 @@ export function playNote(eng, instId, midi, vel, t, dur, kind) {
   }
   return SYNTHS[instId].play(ctx, outFor(eng, instId, layer), midi, vel, t, dur, eng);
 }
+// --- studio (arrangement) playback -------------------------------------------
+// A studio track routes through its OWN engine tap (per-track fader + Breathe
+// place), not through the tape's layer taps. Foreground tracks (bed = false)
+// trigger the bed-track duck; bed tracks never duck anything.
+export function primeTrack(eng, trk) { // create the tap before scheduling, so early ducks land
+  return eng.trackTap(trk.id, trk.kind === 'audio' ? clipStrip(eng) : stripFor(eng, trk.inst));
+}
+export function playTrackNote(eng, trk, midi, vel, t, dur) {
+  const out = primeTrack(eng, trk);
+  if (!trk.bed && (trk.gain == null || trk.gain > 0)) eng.duckBedTracks(t, vel);
+  return SYNTHS[trk.inst].play(eng.ctx, out, midi, vel, t, dur, eng);
+}
+function clipStrip(eng) {
+  eng._clipStrip = eng._clipStrip || eng.strip({ chorus: 0.15, reverb: 0.4, delay: 0.05 }).input;
+  return eng._clipStrip;
+}
+// An audio clip on a timeline track: the owner's own song or recording, played
+// through the track tap into the master chain, varispeed rate and all.
+export function playClip(eng, trk, buffer, t, rate, offsetSec = 0) {
+  const ctx = eng.ctx;
+  const src = ctx.createBufferSource(); src.buffer = buffer; src.playbackRate.value = rate;
+  src.connect(primeTrack(eng, trk));
+  src.start(t, offsetSec % buffer.duration);
+  return { stop: tt => { try { src.stop(tt); } catch {} } };
+}
 // Granular cloud / freeze: 80 ms grains, density ~40/s, ±10 cents jitter (blueprint numbers).
 // Works on any buffer the owner owns: his songs, his phone recordings, a frozen chord.
 export class Cloud {
