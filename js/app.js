@@ -31,10 +31,10 @@ if (PC_ONLY_SCREEN) {
   const draw = () => { // two resting reels, drawn once — no engine, no animation loop
     c.clearRect(0, 0, cv.width, cv.height);
     [[95, 85], [205, 85]].forEach(([x, y]) => {
-      c.beginPath(); c.arc(x, y, 52, 0, 7); c.fillStyle = '#4a3421'; c.fill();
-      c.beginPath(); c.arc(x, y, 44, 0, 7); c.fillStyle = '#f3dfba'; c.fill();
-      for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.5; c.beginPath(); c.arc(x + Math.cos(a) * 24, y + Math.sin(a) * 24, 9, 0, 7); c.fillStyle = '#4a3421'; c.fill(); }
-      c.beginPath(); c.arc(x, y, 7, 0, 7); c.fillStyle = '#c9962e'; c.fill();
+      c.beginPath(); c.arc(x, y, 52, 0, 7); c.fillStyle = '#454C55'; c.fill();
+      c.beginPath(); c.arc(x, y, 44, 0, 7); c.fillStyle = '#0C0F13'; c.fill();
+      for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.5; c.beginPath(); c.arc(x + Math.cos(a) * 24, y + Math.sin(a) * 24, 9, 0, 7); c.fillStyle = '#454C55'; c.fill(); }
+      c.beginPath(); c.arc(x, y, 7, 0, 7); c.fillStyle = '#FFB54A'; c.fill();
     });
   };
   requestAnimationFrame(draw);
@@ -445,7 +445,7 @@ function boot() {
     wrap.className = 'track' + (t.arm ? ' armed' : '') + (selTrackId === t.id ? ' selected' : '');
     const head = document.createElement('div'); head.className = 'track-head';
     const chip = document.createElement('button'); chip.className = 'tchip'; chip.title = 'Select track (QWERTY plays it)';
-    chip.style.background = t.kind === 'audio' ? 'linear-gradient(135deg,#e8b34b,#c96f4a)' : (INST_COLORS[t.inst] || '#c9962e');
+    chip.style.background = t.kind === 'audio' ? 'linear-gradient(135deg,#F5A524,#F0622A)' : (INST_COLORS[t.inst] || '#c9962e');
     chip.onclick = () => { selTrackId = t.id; renderTracks(); };
     head.append(chip);
     const nm = document.createElement('input'); nm.className = 'tname'; nm.value = t.name || ''; nm.placeholder = 'Track name'; nm.setAttribute('aria-label', 'Track name');

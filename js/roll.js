@@ -23,18 +23,18 @@ export class Roll {
   }
   draw() {
     const { rows, steps } = this.geometry(); const c = this.ctx;
-    c.fillStyle = '#fdf6e9'; c.fillRect(0, 0, this.cv.width, this.cv.height);
+    c.fillStyle = '#11151B'; c.fillRect(0, 0, this.cv.width, this.cv.height);
     rows.forEach((m, r) => {
-      if (m % 12 === keyPc(this.getCfg().key)) { c.fillStyle = 'rgba(201,150,46,0.13)'; c.fillRect(0, r * this.rowH, this.cv.width, this.rowH); }
-      c.strokeStyle = 'rgba(120,90,40,0.08)'; c.beginPath(); c.moveTo(0, r * this.rowH); c.lineTo(this.cv.width, r * this.rowH); c.stroke();
+      if (m % 12 === keyPc(this.getCfg().key)) { c.fillStyle = 'rgba(245,165,36,0.06)'; c.fillRect(0, r * this.rowH, this.cv.width, this.rowH); }
+      c.strokeStyle = 'rgba(196,214,236,0.05)'; c.beginPath(); c.moveTo(0, r * this.rowH); c.lineTo(this.cv.width, r * this.rowH); c.stroke();
     });
-    for (let s = 0; s < steps; s += 4) { c.strokeStyle = s % 16 === 0 ? 'rgba(120,90,40,0.22)' : 'rgba(120,90,40,0.10)'; c.beginPath(); c.moveTo(s * this.stepW, 0); c.lineTo(s * this.stepW, this.cv.height); c.stroke(); }
+    for (let s = 0; s < steps; s += 4) { c.strokeStyle = s % 16 === 0 ? 'rgba(196,214,236,0.15)' : 'rgba(196,214,236,0.05)'; c.beginPath(); c.moveTo(s * this.stepW, 0); c.lineTo(s * this.stepW, this.cv.height); c.stroke(); }
     this.model.notes.forEach(n => {
       const r = rows.indexOf(n.midi); if (r < 0) return;
       c.fillStyle = n.inst === 'violin-lead' ? '#c96f4a' : n.inst === 'dream-pluck' ? '#b98a2f' : '#7a9a52';
       c.beginPath(); c.roundRect(n.step * this.stepW + 1, r * this.rowH + 2, n.len * this.stepW - 2, this.rowH - 4, 4); c.fill();
     });
-    if (this.playStep >= 0) { c.fillStyle = 'rgba(201,111,74,0.35)'; c.fillRect(this.playStep * this.stepW, 0, 2, this.cv.height); }
+    if (this.playStep >= 0) { c.fillStyle = 'rgba(240,98,42,0.4)'; c.fillRect(this.playStep * this.stepW, 0, 2, this.cv.height); }
   }
   onTap(e) {
     const rect = this.cv.getBoundingClientRect();
