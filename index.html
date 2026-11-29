@@ -78,24 +78,60 @@
   </main>
 
   <main id="view-studio" hidden>
+    <section class="studiodeck" id="studiodeck">
+      <div class="deck-top">
+        <div>
+          <div class="deck-title">Studio</div>
+          <div class="deck-sub">Your arrangement — nothing plays that you didn't put there</div>
+        </div>
+        <div class="transport deck-transport">
+          <button class="key primary" id="st-play">▶ Play</button>
+          <button class="key" id="st-stop">■ Stop</button>
+          <button class="key rec" id="st-rec" aria-pressed="false">● Record</button>
+          <span class="deck-pos" id="st-pos" title="Playhead position">bar 1 · beat 1</span>
+        </div>
+      </div>
+      <div class="row deck-row">
+        <label>Key <select id="st-key"></select></label>
+        <label>Mode <select id="st-mode"></select></label>
+        <label>Tempo <input type="number" id="st-bpm" min="50" max="100" step="1"> BPM</label>
+        <label>Length <select id="st-bars"></select></label>
+        <label>Idea chords <select id="st-prog"></select></label>
+        <label>Space <select id="st-space"><option value="room">Room</option><option value="hall">Hall</option><option value="cathedral">Cathedral</option></select></label>
+        <label class="deck-melt">Melt <input type="range" id="st-melt" min="0" max="100" value="35" aria-label="Melt (studio)"></label>
+      </div>
+      <div class="row deck-row">
+        <label class="chk"><input type="checkbox" id="st-loop"> Loop</label>
+        <label>from bar <input type="number" id="st-loop-start" min="1" step="1" value="1"></label>
+        <label>to bar <input type="number" id="st-loop-end" min="1" step="1" value="4"></label>
+        <span class="note">Arm a track, press ● Record, then Play — your QWERTY playing lands in that track, in key, at the playhead.</span>
+      </div>
+    </section>
+
+    <section class="card trackcard">
+      <h2>Tracks — your song, built by hand</h2>
+      <div class="row">
+        <button class="key sm" id="btn-add-inst">＋ Instrument track</button>
+        <button class="key sm" id="btn-add-audio">＋ Audio track</button>
+        <span class="spacer"></span>
+        <button class="key sm" id="btn-proj-export">Export project</button>
+        <button class="key sm" id="btn-proj-import">Import project</button>
+        <input type="file" id="file-proj" accept="application/json,.json" hidden>
+        <button class="key sm" id="btn-proj-new">New project</button>
+      </div>
+      <p class="note">Click a lane to place a note (Shift-click = long note); click a placed note to remove it, or drag it sideways to move it. Audio tracks: choose a song or recording, then click a bar to place it. <strong>Idea starter</strong> sketches editable notes from the chord progression — a pencil sketch, yours to keep, change or erase. Your project saves itself as you work.</p>
+      <div id="tracks"></div>
+    </section>
+
     <section class="card">
-      <h2>Tape settings</h2>
+      <h2>Studio export — the whole arrangement</h2>
       <div class="row">
-        <label>Key <select id="sel-key"></select></label>
-        <label>Mode <select id="sel-mode"></select></label>
-        <label>Progression <select id="sel-prog"></select></label>
-        <label>Tempo <input type="number" id="bpm" min="50" max="100" step="1"> BPM</label>
-        <label>Chord length <select id="sel-bars"><option value="2">2 bars</option><option value="4" selected>4 bars</option><option value="8">8 bars</option></select></label>
-        <label>Texture <select id="sel-texture"><option value="none">None</option><option value="rain">Rain</option><option value="room">Room tone</option><option value="leaves">Leaves</option><option value="wind">Wind</option></select></label>
+        <button class="key" id="st-exp-wav">Export WAV</button>
+        <button class="key" id="st-exp-mp3">Export MP3</button>
+        <button class="key" id="st-exp-slowed">Slowed + Reverb (0.84×)</button>
       </div>
-      <div class="row">
-        <span>Layers:</span>
-        <label class="chk"><input type="checkbox" id="ly-pad" checked> Pad</label>
-        <label class="chk"><input type="checkbox" id="ly-strings" checked> Strings</label>
-        <label class="chk"><input type="checkbox" id="ly-piano" checked> Soft keys</label>
-        <label class="chk"><input type="checkbox" id="ly-pluck"> Pluck sparkle</label>
-        <label class="chk"><input type="checkbox" id="ly-drone"> Sub drone</label>
-      </div>
+      <p class="status" id="st-exp-status"></p>
+      <p class="note">Renders every track at its place on the timeline, once through, with your mixer and Breathe — normalized to about −15 LUFS like the tape exports.</p>
     </section>
 
     <section class="card">

@@ -184,6 +184,106 @@ Verification (headless Chromium, local static server — 15/15 checks passed):
 - Screenshots: `shots/07-mixer.png` (the Mixer card at staged defaults) and
   `shots/08-breathe.png` (same card during River playback with Breathe at 100%).
 
+## Update — SLOWREEL STUDIO: the BandLab-style DAW (after the owner's third live session)
+
+His verdict on the generative build, in his words: *"its not like a studio at all,
+everything is automated — thats why i like bandlabs design."* He approved the replacement
+shape — **empty tracks + a timeline where HE places/records/arranges everything**, the
+research sound demoted to instruments/effects — and asked for an "awesome 3D design".
+That is what the Studio view now is. The Simple view (Worlds, River, Your Sounds, tape
+exports) is untouched; the Worlds/River front door is simply gone from the Studio view,
+and pressing **Play** in the studio plays his arrangement — silence if the tracks are empty
+(verified: an empty project renders at < 0.005 RMS per bar, peak < 0.02).
+
+**Model** (`js/studio.js`, new): a project is pure data — key/mode/BPM, bar count (4–32,
+default 8), idea-progression, space/Melt, a loop brace, and tracks. Instrument tracks hold
+notes `{step, midi, len}` on the shared 16th grid with scale-locked rows (48–84, the Roll's
+rule: no wrong notes exist). Audio tracks hold one clip `{src, name, startBar, rate}` —
+one of his songs (`audio/`) or an imported recording, at 1 / 0.92 / 0.84 / 0.5 varispeed.
+A `StudioDriver` pumps in **16th steps** (the tape Driver pumps in whole beats and would
+drop off-beat notes), loops the brace, and schedules only the arrangement.
+
+**What's in:**
+- **Tracks**: add/delete instrument or audio tracks; per-track instrument picker, volume
+  slider, mute + solo (gain decisions, so a muted foreground never ducks a bed), arm-for-record
+  (one at a time), **Bed toggle**, delete. Track headers carry a colour chip that selects the
+  track for QWERTY playing.
+- **Editing** (`js/lane.js`, new — one canvas lane per track, ruler strip with bar numbers):
+  click places a note (Shift = long), click a note removes it, **drag sideways moves it**
+  (with a live preview; dropping onto a twin is refused). Audio lanes: click a bar to place
+  the chosen clip, drag it by bars. Loop region is shaded outside the brace.
+- **Record**: arm a track → ● Record starts playback if needed and captures QWERTY playing
+  into THAT track at the playhead (the old roll capture, generalized: same quantize/replace/
+  grow-live mechanics, project tempo, wraps within the song). The tape roll capture still
+  works as before in its own card.
+- **Mixing**: per-track faders are real engine taps (`Engine.trackTap` — a level + duck pair
+  per track id, alongside the pass-2 layer taps); global Master + **Breathe** stay, and in
+  studio mode Breathe ducks the **Bed-flagged tracks** when non-bed tracks speak (same shape
+  and 15% floor as the layer duck). Quiet staging untouched.
+- **Idea starter** (demoted generative): a per-track button that sketches editable notes
+  from the existing progression material, filtered to the track's instrument family
+  (pads ← pad voicings, string bed ← the strings composite, lead ← the lead line…). Every
+  note is an ordinary note afterwards — move, thin or erase.
+- **Export**: the whole arrangement rendered once through (loop ignored) via
+  `renderArrangement` — WAV + MP3, plus Slowed+Reverb (0.84×) — normalized to **−15 LUFS**
+  like the tape path.
+- **Autosave**: the project persists to `localStorage` (`slowreel-studio-v1`, debounced)
+  and restores on reload; small imported recordings (≤ ~3.5 MB as WAV) persist alongside
+  (`slowreel-imports-v1`) and re-link to their clips. **New project** (with confirm) and
+  project **JSON export/import** included.
+- **3D design** (CSS only, no WebGL): the studio sits in a perspective stage; the brand bar
+  and the new glossy **Studio deck** (gradient glass sheen, deep layered shadows) tilt
+  gently toward the mouse (±3.2°, JS-driven); track panels are raised slabs with lit top
+  edges and recessed lane wells. **Transforms are applied only to decks holding buttons/
+  inputs — never to a panel holding a canvas** — so lane/roll pointer math stays exact.
+  Tilt is disabled for `prefers-reduced-motion` and coarse pointers; the phone gate is
+  byte-for-byte the same behavior (studio still never boots on a phone).
+
+Verification (headless Chromium, local static server — **34/34 checks passed**, plus a
+loop-clamp fix re-verified separately):
+
+- Boot console-clean on desktop + studio; tape regression green (`testTape` peak 0.506,
+  instruments render, pass-2 hooks intact).
+- Real mouse work on a lane: click placed `{step 4, midi 72, len 4}`; second click removed
+  it; Shift-click placed a long note (len 8); a 36 px drag moved a note from step 4 → 7.
+- **Timing proof**: a project whose only notes sit at bar 3 renders per-bar RMS
+  **[0.0001, 0.0001, 0.138, 0.021]** — energy in bar 3, silence before it. An audio clip
+  placed at bar 3 renders **[0.0001, 0.0001, 0.063, 0.088]** — the song enters at its bar.
+- Record: at 120 BPM with a violin track armed, real `a`/`s` key holds captured
+  `[{step 2, midi 60, len 4}, {step 6, midi 64, len 5}]` — the played pitches, steps
+  increasing, lengths from hold time.
+- Loop: a 1-bar brace at 120 BPM sampled for 3.2 s — playhead wrapped (samples fall back
+  and climb again), stayed inside the brace, still playing at the end.
+- Export path: normalized render measures **−15.00 LUFS** (peak 0.364).
+- Idea starter filled a warm-pad track with in-scale notes; one was then deleted by a
+  real click on its cell (count dropped by exactly one).
+- Autosave → reload → project restored identically (tracks JSON equal, loop intact).
+- Phone gate re-verified under Android emulation (390×844, touch): `pc-only` set, gate
+  shown, studio never booted, no page errors.
+- Screenshots: `shots/09-studio-3d.png` (the 3D studio, default empty project),
+  `shots/10-studio-song.png` (4-track arrangement playing: keys chords, violin line,
+  string bed flagged Bed, playhead mid-loop, loop shading on), `shots/11-studio-tilt.png`
+  (deck under mouse tilt — the applied transform read back as
+  `rotateY(1.12deg) rotateX(-0.92deg)` at the captured hover point).
+
+Studio shortfalls, honestly:
+
+- **Edits during playback are not live** — the driver snapshots events when Play is
+  pressed; notes added mid-play sound from the next Play (or next loop wrap for clips
+  already passed). BandLab applies edits live; this doesn't yet.
+- **One clip per audio track**, placed by whole bars; no clip trimming, splitting or
+  fades, and clip length is drawn from the decoded duration only after the buffer has
+  been decoded once (before that the block shows a 4-bar placeholder width).
+- **Vertical drag isn't implemented** — notes move horizontally only (pitch changes by
+  deleting and re-placing). Horizontal drag was the spec's "if clean" item; it is in.
+- Mixer layer sliders (Pad/Strings/…) still govern the tape side; in studio mode the
+  per-track faders + Master + Breathe are the live controls (the layer sliders simply
+  have nothing to act on — no layer taps are created by arrangement playback).
+- Large imported recordings (> ~3.5 MB as WAV) don't persist across reloads; a clip
+  pointing at one shows "re-import to hear it" after a reload. Song clips always persist.
+- The tilt is deliberately subtle (±3.2°) and desktop-mouse only — depth on touch
+  devices comes from the shadows/gloss, not motion.
+
 ## Honest limits
 
 - **Audio quality is verified by measurement, not by ear.** Nobody has listened to this build.
