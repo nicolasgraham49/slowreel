@@ -11,6 +11,7 @@
 //   worldGuideFor(project, scaleName)  a recipe-shaped guide for recipes-panel openTips
 //   riverRoles(project)                [{trackId, role}] for the River, from the project's world
 import { h, icon } from './controls.js?v=11';
+import { scaleById, keyIndex } from './theory.js?v=11';   // [Access fix] starter clips use the River's own scale math
 
 const fx = (id, params) => ({ id, params, bypass: false });
 const room = (type, o = {}) => ({ type, mix: 1, size: 1.4, tone: 0.45, preDelay: 0.03, shimmer: 0, ...o });
@@ -332,6 +333,36 @@ const base0 = () => ({ schema: 'nfx-studio/1', beatsPerBar: 4, createdAt: Date.n
 const newId = () => 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const ALL_MANUAL = () => ({ volumeDb: true, pan: true, space: true, echo: true, lowcut: true, room: true });
 
+// [Access fix] A World's pitched tracks used to arrive empty: their parts exist only as River roles, so with the
+// River off the tape was silent until Nico drew notes himself. Each pitched River-role track now also gets one
+// small starter clip - the world's first two chords, voiced exactly the way the River voices them (same scale
+// math as river.js scaleDeg, same registers and chord tones from the world's own riverCfg). It is an ordinary
+// clip: he can play it, move it, edit it or delete it. The River never reads or writes clips (it plays live
+// through engine.noteOn), so its behaviour is unchanged; if the River is started while the transport also plays,
+// the starter simply sounds under the River's opening chords, in the same key, and ends after two chords.
+const STARTER_ROLES = new Set(['pad', 'melody', 'bass', 'sparkle']);
+const degMidi = (w, deg, octave) => {
+  const steps = scaleById(w.scale).steps, len = steps.length, pc = keyIndex(w.key);
+  const d = ((deg % len) + len) % len, oct = Math.floor(deg / len);
+  return Math.min(108, Math.max(24, 12 * (octave + 1) + pc + 12 * oct + steps[d]));
+};
+function starterClip(w, o, uid) {
+  const cfg = w.riverCfg; if (!cfg?.chords?.length) return null;
+  const cb = cfg.chordBeats || 8, reg = cfg.reg || {};
+  const nChords = Math.min(2, cfg.chords.length);
+  const span = Math.max(4, Math.ceil((nChords * cb) / 4) * 4);   // whole bars covering the first chords
+  const scaleLen = scaleById(w.scale).steps.length;
+  const notes = [];
+  for (let ci = 0; ci < nChords; ci++) {
+    const root = cfg.chords[ci], s0 = ci * cb;
+    if (o.river === 'pad') for (const d of [root, root + 2, root + 4]) notes.push({ p: degMidi(w, d, reg.pad ?? 3), s: s0, d: cb - 0.4, v: 0.5 });
+    else if (o.river === 'bass') notes.push({ p: degMidi(w, root, reg.bass ?? 2), s: s0, d: cb * 0.9, v: 0.55 });
+    else if (o.river === 'melody') notes.push({ p: degMidi(w, root + 4, reg.melody ?? 4), s: s0 + cb * 0.25, d: cb * 0.5, v: 0.55 });
+    else if (o.river === 'sparkle') notes.push({ p: degMidi(w, scaleLen + root, reg.sparkle ?? 5), s: s0 + cb * 0.5, d: 1.5, v: 0.45 });
+  }
+  return notes.length ? { id: uid('c'), name: `Starter · ${o.name}`, startBeat: 0, lengthBeats: span, notes } : null;
+}
+
 export function worldProject(w, { instruments, buses, colors, uid }) {
   const B = 4, len = w.bars * B;
   const tracks = w.tracks.map((o, i) => {
@@ -343,6 +374,8 @@ export function worldProject(w, { instruments, buses, colors, uid }) {
     if (o.river) t.river = o.river;   // the Endless River's role for this track (view/composition data, ignored by the engine)
     // a texture / cloud only sounds while a note is held: one long held note under the whole tape (a bed, not music)
     if (o.bed) t.clips.push({ id: uid('c'), name: o.name, startBeat: 0, lengthBeats: len, notes: [{ p: o.bed, s: 0, d: len - 0.5, v: 0.5 }] });
+    // [Access fix] pitched River-role tracks (not beds) get a starter clip so they sound on Play without the River
+    else if (o.river && STARTER_ROLES.has(o.river)) { const sc = starterClip(w, o, uid); if (sc) t.clips.push(sc); }
     return t;
   });
   const b = JSON.parse(JSON.stringify(buses));
