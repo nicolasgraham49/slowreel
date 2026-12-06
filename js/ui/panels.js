@@ -9,6 +9,9 @@ import { NOTE_NAMES, noteName, isBlack, inScale } from './theory.js?v=11';
 import { removeTrack } from './arrange.js?v=11';
 import { canvasSize } from './deck.js?v=11';
 import { ARP_PARAMS, arpSettings } from '../sound/arp.js?v=11';
+import { paulstretch } from '../sound/paulstretch.js?v=11';   // [Pro upgrade 5]
+import { encodeWav } from '../../lib/export.js?v=11';        // [Pro upgrade 5]
+import { addUserSongs } from '../../lib/user-songs.js?v=11'; // [Pro upgrade 5]
 import { createSamplerPanel } from './sampler-ui.js?v=11';
 import { mixUnit } from './rhythm.js?v=11';
 import { markManual, isManual } from './automix.js?v=11';
@@ -277,6 +280,19 @@ function renderFx() {
     rack.append(unit('Return', '', knob({ id: 'returnDb', name: 'Level', min: -24, max: 6, default: 0, unit: 'dB' }, { value: bus.returnDb ?? 0, idPrefix: tgt,
       ...live(v => { S.project.buses[tgt].returnDb = v; S.engine.setParam({ bus: tgt }, 'returnDb', v); }, { type: 'master' }) })));
   }
+  // [Pro upgrade 3+4] Space only: freeze Hold (capture the tail and sustain it) and Duck (the return breathes
+  // down under the dry mix). Both live on the bus spec beside returnDb, not in the fx chain.
+  if (tgt === 'space') {
+    const bus = S.project.buses.space;
+    const holdBtn = h('button', { class: 'key sm led-green', id: 'space-hold', 'aria-pressed': String(!!bus.hold), 'aria-label': 'Hold the reverb tail', title: 'Freeze: capture the tail and hold it while you play over it',
+      onclick: () => edit(p => { p.buses.space.hold = !p.buses.space.hold; S.engine.setParam({ bus: 'space' }, 'hold', p.buses.space.hold); }, { type: 'master' }) },
+      h('span', { class: 'led' }), bus.hold ? 'Held' : 'Hold');
+    rack.append(unit(['Hold & breathe', h('span', { class: 'label', text: 'freeze + ducking' })], '',
+      h('div', { class: 'knobs' },
+        h('div', { class: 'hold-cell' }, holdBtn, h('span', { class: 'label', text: 'tail freeze' })),
+        knob({ id: 'duck', name: 'Duck', min: 0, max: 1, default: 0 }, { value: bus.duck ?? 0, size: 'sm', idPrefix: 'space',
+          ...live(v => { S.project.buses.space.duck = v; S.engine.setParam({ bus: 'space' }, 'duck', v); }, { type: 'master' }) }))));
+  }
   el.append(rack);
 }
 
@@ -319,7 +335,9 @@ function busStrip(key, name) {
   const kind = typeP ? optName((typeP.options || []).find(o => optId(o) === fxValue(rv, typeP)) || fxValue(rv, typeP)) : (def?.name || '');
   return h('div', { class: 'unit strip bus', style: { '--c': key === 'space' ? 'var(--cobalt)' : 'var(--saffron)' } },
     h('button', { class: 'sname', text: name + ' bus', onclick: () => { S.fxTarget = key; emit('goto-tab', 'fx'); } }),
-    h('div', { class: 'bus-kind' }, h('span', { class: 'label', text: key === 'space' ? 'Reverb' : 'Delay' }), h('strong', { text: kind })),
+    h('div', { class: 'bus-kind' }, h('span', { class: 'label', text: key === 'space' ? 'Reverb' : 'Delay' }), h('strong', { text: kind }),
+      // [Pro upgrade 3] the tail is frozen: say so on the strip
+      key === 'space' && bus.hold ? h('span', { class: 'label fx-auto', text: 'held' }) : null),
     h('div', { class: 'fz' }, fd), db, h('button', { class: 'key sm', text: 'Edit', onclick: () => { S.fxTarget = key; emit('goto-tab', 'fx'); } }));
 }
 function masterStrip() {
@@ -387,8 +405,57 @@ export function renderSongClip(el) {
   el.append(h('div', { class: 'songclip' },
     h('div', { class: 'sc-left' }, h('div', { class: 'glass wave-glass' }, wave), info),
     h('div', { class: 'unit sc-right' }, h('h3', {}, 'Song clip', h('span', { class: 'label', text: 'slower = lower, like tape' })), sel, kn)));
+  el.append(stretchUnit(sc.songId, s));   // [Pro upgrade 5] Paulstretch: this song, melted into weather
   requestAnimationFrame(draw);
   void songBeats; void bpb;
+}
+
+// ---------------------------------------------------------------- Stretch [Pro upgrade 5]
+// Paulstretch the whole song into a new tape in Nico's tapes (his own music only - the stretch reads the
+// decoded song buffer and the result is added through the same door as music he adds from his computer).
+const STRETCH_FACTORS = [4, 8, 20, 50];
+let stretchFactor = 8, stretchBusy = false;
+function stretchUnit(songId, song) {
+  const label = h('span', { class: 'label', text: 'paulstretch · whole song' });
+  const note = h('p', { class: 'note-text' });
+  const syncNote = pct => { note.textContent = pct !== undefined
+    ? `Stretching ${song.title}… ${Math.round(pct * 100)}%`
+    : `${song.title} at ${stretchFactor}× becomes ${(song.duration * stretchFactor / 60).toFixed(1)} min of weather (capped at 8 min). The copy lands in Nico's tapes.`; };
+  syncNote();
+  const btn = h('button', { class: 'key sm signal', id: 'stretch-make', disabled: stretchBusy,
+    title: 'Render a Paulstretch copy of this song into Nico\'s tapes',
+    onclick: async () => {
+      if (stretchBusy) return;
+      btn.disabled = true; btn.lastChild.textContent = 'Stretching…';
+      try { await makeStretch(songId, stretchFactor, syncNote); }
+      finally { btn.disabled = false; btn.lastChild.textContent = 'Make stretched copy'; syncNote(); }
+    } }, icon('export'), stretchBusy ? 'Stretching…' : 'Make stretched copy');
+  const opts = h('div', { class: 'opts' }, ...STRETCH_FACTORS.map(f =>
+    h('button', { class: 'key sm', id: `stretch-f${f}`, 'aria-pressed': String(stretchFactor === f), text: `${f}×`,
+      onclick: () => { stretchFactor = f; opts.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.id === `stretch-f${f}`))); syncNote(); } })));
+  return h('div', { class: 'unit stretch-unit' }, h('h3', {}, 'Stretch', label), opts, btn, note);
+}
+/** Render the Paulstretch copy and add it to Nico's tapes. -> the added song entry, or null. */
+export async function makeStretch(songId, factor = stretchFactor, onProgress) {
+  if (stretchBusy) return null;
+  const song = getSong(songId) || SONGS[0];
+  let buf = S.engine.songBuffer(song.id);
+  if (!buf) { await S.engine.loadSong(song.id); buf = S.engine.songBuffer(song.id); }
+  if (!buf) { emit('toast', 'That song is not loaded yet.'); return null; }
+  stretchBusy = true;
+  try {
+    const out = await paulstretch(buf, { factor, maxSeconds: 480, onProgress });
+    const blob = encodeWav(out, { bitDepth: 16 });
+    const file = new File([blob], `${song.title} stretched ${factor}x.wav`, { type: 'audio/wav' });
+    const { added, skipped } = await addUserSongs(S.ctx, [file]);
+    if (added.length) { emit('toast', `Added to your tapes: ${added[0].title}`); emit('select'); return added[0]; }
+    emit('toast', skipped[0] ? `Stretch not added: ${skipped[0].why}` : 'Stretch not added.');
+    return null;
+  } catch (e) {
+    console.warn('[slowreel] stretch', e);
+    emit('toast', 'The stretch could not be made: ' + (e?.message || e));
+    return null;
+  } finally { stretchBusy = false; }
 }
 const tm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 

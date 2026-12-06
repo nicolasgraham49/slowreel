@@ -6,7 +6,7 @@ import { h, icon, knob } from './controls.js?v=11';
 import { loadEngine } from './engine.js?v=11';
 import { initArrange, render as renderArrange, fitZoom, zoomBy, setPlayhead, updateLoop, updateMeters, addClipHere, duplicateClip, deleteClip, addTrack, createClipAt, selectClip } from './arrange.js?v=11';
 import { initRoll, render as renderRoll, setRollHead, zoom as rollZoom } from './pianoroll.js?v=11';
-import { initPanels, renderTab, renderSongClip, updateMixMeters, animateCloud, KEYMAP, markKbKey } from './panels.js?v=11';
+import { initPanels, renderTab, renderSongClip, updateMixMeters, animateCloud, KEYMAP, markKbKey, makeStretch } from './panels.js?v=11';
 import { createDeck, createVU } from './deck.js?v=11';
 import { exportMaster, renderProject, songSeconds, kb } from './exporter.js?v=11';
 import { exportStems } from './stem-export.js?v=12';
@@ -666,17 +666,36 @@ $('b-export').onclick = openExport;
 $('exp-close').onclick = () => { if (exporting) exportAbort?.abort(); closeExport(); };
 $('export-scrim').addEventListener('pointerdown', e => { if (e.target === $('export-scrim') && !exporting) closeExport(); });
 let lastFocus = null;
+// [Pro upgrade 1] master loudness choice for the export: a BS.1770 LUFS target, or 'off'. Remembered per browser.
+const LOUDNESS_KEY = 'slowreel:loudness';
+const LOUDNESS_OPTS = [
+  { id: '-15', label: 'Quiet -15', title: 'The ambient pocket: integrated -15 LUFS, true peak under -1 dBTP' },
+  { id: '-14', label: 'Streaming -14', title: 'Spotify / YouTube target: integrated -14 LUFS' },
+  { id: '-16', label: 'Apple -16', title: 'Apple Music target: integrated -16 LUFS' },
+  { id: 'off', label: 'Off', title: 'No loudness normalising: kept as quiet as you mixed it' },
+];
+const loudnessChoice = () => { try { const v = localStorage.getItem(LOUDNESS_KEY); return LOUDNESS_OPTS.some(o => o.id === v) ? v : '-15'; } catch { return '-15'; } };
 function openExport() {
   if (S.playing) stop();
   lastFocus = document.activeElement;
   const p = S.project, secs = songSeconds(p);
   $('exp-body').innerHTML = '';
+  const loudNote = h('p', { class: 'small' });
+  const syncLoudNote = () => { loudNote.textContent = loudnessChoice() === 'off'
+    ? 'Kept as quiet as you mixed it: no loudness normalising, only a safety limiter at -1 dBFS.'
+    : `The mix is measured (BS.1770) and gently gained to ${loudnessChoice()} LUFS, never past a -1 dBTP true-peak ceiling.`; };
+  syncLoudNote();
+  const loudRow = h('div', { class: 'opts', id: 'exp-loudness' },
+    h('span', { class: 'label', text: 'Master loudness' }),
+    ...LOUDNESS_OPTS.map(o => h('button', { class: 'key sm', id: `exp-loud-${o.id}`, title: o.title, 'aria-pressed': String(loudnessChoice() === o.id), text: o.label,
+      onclick: () => { try { localStorage.setItem(LOUDNESS_KEY, o.id); } catch { } loudRow.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.id === `exp-loud-${o.id}`))); syncLoudNote(); } })));
   $('exp-body').append(
     h('p', { text: `I render "${p.name}" offline with the full reverb tail, then pack a WAV and an MP3 in one zip.` }),
     h('div', { class: 'specs' },
       spec('Length', `${fmtTime(secs)} + tail`), spec('Files', 'WAV + MP3 in .zip'),
       spec('WAV', '24-bit · 44.1 kHz'), spec('MP3', '320 kbps CBR')),
-    h('p', { class: 'small', text: 'Kept as quiet as you mixed it: no loudness normalising, only a safety limiter at -1 dBFS.' }),
+    loudRow,
+    loudNote,
     h('ol', { class: 'steps', id: 'exp-steps' }, ...[['render', 'Render the mix'], ['wav', 'WAV 24-bit'], ['mp3', 'MP3 320 kbps'], ['zip', 'Pack the zip'], ['save', 'Save']].map(([id, n]) =>
       h('li', { id: `st-${id}` }, h('i'), h('span', { text: n }), h('span', { class: 'mono', text: '' })))),
     h('div', { class: 'progress', 'aria-hidden': 'true' }, h('i', { id: 'exp-bar' })));
@@ -694,12 +713,15 @@ async function runExport() {
   const go = $('exp-go'); go.disabled = true;
   const bar = $('exp-bar'); const W = { render: 0.35, wav: 0.4, mp3: 0.9, zip: 0.95, save: 1 };
   try {
-    const r = await exportMaster({ signal: exportAbort.signal,
+    const lc = loudnessChoice();
+    const r = await exportMaster({ signal: exportAbort.signal, loudness: lc === 'off' ? null : +lc,
       onStep: (id, st, detail) => { const li = $(`st-${id}`); if (!li) return; li.className = st; if (detail) li.lastChild.textContent = detail; if (st === 'done') bar.style.width = W[id] * 100 + '%'; },
       onRenderProgress: f => { bar.style.width = Math.min(35, f * 35) + '%'; },
       onProgress: f => { bar.style.width = (40 + f * 50) + '%'; } });
     const msg = { saved: 'Saved. Find the zip in your downloads.', fallback: 'Downloaded.', declined: 'Saving was declined. Nothing was saved.', unavailable: 'Downloads are not available in this view.', error: `Could not save (${r.saveCode || 'error'}).` }[r.saveStatus];
-    $('exp-body').append(h('p', { class: 'result', text: `${msg} Peak ${r.measure.peakDb.toFixed(1)} dBFS${r.measure.clippedSamples ? `, ${r.measure.clippedSamples} clipped samples` : ', no clipping'}.` }));
+    // [Pro upgrade 1] report the measured loudness next to the peak when normalising ran
+    const loudTxt = r.loudness?.after ? ` Loudness ${r.loudness.after.lufs.toFixed(1)} LUFS, true peak ${r.loudness.after.truePeakDb.toFixed(1)} dBTP.` : '';
+    $('exp-body').append(h('p', { class: 'result', text: `${msg} Peak ${r.measure.peakDb.toFixed(1)} dBFS${r.measure.clippedSamples ? `, ${r.measure.clippedSamples} clipped samples` : ', no clipping'}.${loudTxt}` }));
     go.disabled = false; go.lastChild.textContent = 'Export again';
   } catch (e) {
     console.warn(e);
@@ -870,7 +892,11 @@ window.__studio = {
       cpuHint: S.engine.isMock ? 'mock engine' : JSON.stringify(S.engine.stats?.() || {}) };
   },
   async renderOffline(seconds = 8) { const { buf } = await renderProject({ seconds, tailSeconds: 0 }); const m = measure(buf); return { ...m, seconds: +buf.duration.toFixed(2) }; },
-  async exportMaster({ seconds = 6 } = {}) { return exportMaster({ seconds }); },
+  async exportMaster({ seconds = 6, loudness } = {}) { return exportMaster({ seconds, ...(loudness !== undefined ? { loudness } : {}) }); },
+  // [Pro upgrade 3+4] Space bus extras (tests): hold state + ducking follower
+  busState() { return S.engine.busState(); },
+  // [Pro upgrade 5] Paulstretch a song into Nico's tapes (tests)
+  stretch: { make: (songId, factor) => makeStretch(songId, factor) },
   // music video (test hook): source 'project' or a song id; returns {bytes, mime, width, height, frames, hasAudio, codec, saveStatus}
   // (also scene, variant, res '720'|'1080'|'1440'|'2160', quality, showText, fps: see visual-panel.js exportVideoFor)
   async exportVideo({ format = '9:16', seconds = 4, source = 'project', mood, intensity, ...more } = {}) {
