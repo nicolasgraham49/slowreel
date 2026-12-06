@@ -17,6 +17,8 @@ export const EFFECTS = [
     P('preDelay', 'Pre-delay', 0, 0.25, 0.03, 's'), P('shimmer', 'Shimmer', 0, 1, 0.55) ] },
   { id: 'echo', name: 'Tape Echo', params: [
     P('beats', 'Time', 0.125, 4, 0.75, 'beats'), P('feedback', 'Feedback', 0, 0.92, 0.55), P('tone', 'Tone', 0, 1, 0.4),
+    // [Pro upgrade 2] Smear: Schroeder allpass diffusion inside the feedback loop - repeats melt into a wash
+    P('smear', 'Smear', 0, 1, 0),
     P('wow', 'Wow', 0, 1, 0.35), P('drive', 'Drive', 0, 1, 0.3), P('spread', 'Spread', 0, 1, 0.7), P('mix', 'Mix', 0, 1, 0.3) ] },
   { id: 'tape', name: 'Cassette', params: [
     P('drive', 'Drive', 0, 1, 0.3), P('age', 'Age', 0, 1, 0.3), P('wow', 'Wow', 0, 1, 0.3), P('flutter', 'Flutter', 0, 1, 0.2),
@@ -174,21 +176,33 @@ function makeReverb(ctx, p, env = {}) {
 // Feedback tail: four damped delay lines (73-147 ms) mixed by a Householder matrix, fed by the room's output. It carries
 // the room's decay (rt, darkness fc) on past the end of the 6 s impulse with native nodes only (no long convolution).
 // The matrix is orthogonal, every loop gain is < 1 and the damping filters never boost: it always dies away.
+// [Pro upgrade 3] holdable tails (the Space bus freeze loop): an input gate plus setHold() - hold raises every loop
+// gain to exactly 1.0 (the damping low-passes still bleed highs, and a 25 Hz in-loop high-pass stops DC piling up),
+// so the captured tail sustains instead of decaying; releasing restores the RT gains and it dies away as before.
 const TAIL_LEVEL = 0.23;
-function feedbackTail(ctx, { rt: TAIL_RT = 28, fc = 12000 } = {}) {
+function feedbackTail(ctx, { rt: TAIL_RT = 28, fc = 12000, holdable = false } = {}) {
   const input = ctx.createGain(), output = ctx.createGain(), mixN = ctx.createGain(), nodes = [];
   input.gain.value = TAIL_LEVEL; mixN.gain.value = -0.5;
+  const gate = ctx.createGain(); gate.gain.value = 1;   // [Pro upgrade 3] freeze input gate (only closed while holding)
+  if (holdable) { input.connect(gate); nodes.push(gate); }
+  const feed = holdable ? gate : input;
   const D = [0.0731, 0.0947, 0.1213, 0.1471];
   const lines = D.map((d, i) => {
     const dl = ctx.createDelay(0.25); dl.delayTime.value = d;
     const lp = krateFilter(ctx.createBiquadFilter()); lp.type = 'lowpass'; lp.frequency.value = fc; lp.Q.value = -3.01;
-    const g = ctx.createGain(); g.gain.value = Math.pow(10, -3 * d / TAIL_RT);
+    const base = Math.pow(10, -3 * d / TAIL_RT);
+    const g = ctx.createGain(); g.gain.value = base;
     const inj = ctx.createGain(); inj.gain.value = i % 2 ? -1 : 1;
     const tap = ctx.createGain(); tap.gain.value = i < 2 ? 0.5 : -0.5;
-    input.connect(inj); inj.connect(dl); dl.connect(lp); lp.connect(g); lp.connect(mixN); mixN.connect(g); g.connect(dl);
+    feed.connect(inj); inj.connect(dl);
+    if (holdable) {   // DC blocker inside the loop, only on the freeze network
+      const dhp = krateFilter(ctx.createBiquadFilter()); dhp.type = 'highpass'; dhp.frequency.value = 25; dhp.Q.value = -3.01;
+      dl.connect(dhp); dhp.connect(lp); nodes.push(dhp);
+    } else dl.connect(lp);
+    lp.connect(g); lp.connect(mixN); mixN.connect(g); g.connect(dl);
     lp.connect(tap); tap.connect(output);
     nodes.push(dl, lp, g, inj, tap);
-    return { g };
+    return { g, base };
   });
   const hp = krateFilter(ctx.createBiquadFilter()); hp.type = 'highpass'; hp.frequency.value = 140; hp.Q.value = -3.01;
   output.disconnect(); const out = ctx.createGain(); output.connect(hp); hp.connect(out);
@@ -196,8 +210,16 @@ function feedbackTail(ctx, { rt: TAIL_RT = 28, fc = 12000 } = {}) {
   return {
     input, output: out, dispose,
     fadeOut() { const t = ctx.currentTime; sp(input.gain, 0, t, 0.05); lines.forEach(l => sp(l.g.gain, 0, t + 0.1, 0.2)); setTimeout(dispose, 2500); },
+    // [Pro upgrade 3] hold: gate the input shut and raise the loop gains to 1.0; release restores RT gains + input.
+    setHold(on, t = ctx.currentTime) {
+      if (!holdable) return;
+      if (on) { sp(gate.gain, 0, t, 0.03); lines.forEach(l => sp(l.g.gain, 1, t, 0.08)); }
+      else { lines.forEach(l => sp(l.g.gain, l.base, t, 0.15)); sp(gate.gain, 1, t + 0.05, 0.1); }
+    },
   };
 }
+// [Pro upgrade 3] the engine builds its Space freeze loop from the same network the reverb tails use
+export const createFeedbackTail = feedbackTail;
 
 // ---------- tape echo (ping-pong, saturating feedback, wow) ----------
 function makeEcho(ctx, p, env) {
@@ -210,9 +232,23 @@ function makeEcho(ctx, p, env) {
   const lp = krateFilter(ctx.createBiquadFilter()); lp.type = 'lowpass'; lp.Q.value = -3.01;
   const sat = ctx.createWaveShaper(); sat.oversample = 'none';
   const fb = ctx.createGain(), split = ctx.createChannelSplitter(2), swap = ctx.createChannelMerger(2);
+  // [Pro upgrade 2] Smear: diffusion inside the feedback loop (after the low-pass, before the saturator).
+  // Four native biquad allpass sections in a parallel branch, crossfaded in by the Smear knob: at smear 0 the
+  // loop is the original dry path alone; as smear rises the allpass branch (flat magnitude, scrambled phase)
+  // takes over and the repeats melt into a wash. The parallel sum can never exceed unity gain, so the loop
+  // keeps exactly the stability of the dry path. (Delay-based Schroeder allpasses were tried first and
+  // measured WRONG in Chrome: a cycle's delay is block-quantized in its feedback branch only, which breaks
+  // the allpass balance - one stage measured +2.4/-6.6 dB ripple and the echo loop limit-cycled at ~1150 Hz.
+  // Biquad allpass sections have no cycle and are flat by construction.)
+  const smearDry = ctx.createGain(), smearWet = ctx.createGain();
+  const smearChain = [350, 800, 1600, 3100].map(f => { const b = ctx.createBiquadFilter(); b.type = 'allpass'; b.frequency.value = f; b.Q.value = 1.1; return b; });
+  lp.connect(smearDry); smearDry.connect(sat);
+  let apNode = lp;
+  for (const b of smearChain) { apNode.connect(b); apNode = b; }
+  apNode.connect(smearWet); smearWet.connect(sat);
   io.input.connect(mono); mono.connect(inL); mono.connect(inR);
   inL.connect(merge, 0, 0); inR.connect(merge, 0, 1);
-  merge.connect(delay); delay.connect(hp); hp.connect(lp); lp.connect(sat);
+  merge.connect(delay); delay.connect(hp); hp.connect(lp);
   sat.connect(io.wet);
   sat.connect(split); split.connect(swap, 0, 1); split.connect(swap, 1, 0); swap.connect(fb); fb.connect(delay);
   const wow = ctx.createOscillator(), flut = ctx.createOscillator(), wg = ctx.createGain(), fg = ctx.createGain();
@@ -223,6 +259,8 @@ function makeEcho(ctx, p, env) {
     sp(delay.delayTime, sec, t, 0.12);   // glides like a tape machine when tempo or time changes
     sp(fb.gain, clamp(p.feedback, 0, 0.92) * 0.97, t, 0.03);
     sp(lp.frequency, 900 * Math.pow(9, p.tone), t, 0.03);
+    const sg = clamp(p.smear || 0, 0, 1);   // [Pro upgrade 2] diffusion crossfade: dry (1-s) beside allpass branch (s)
+    sp(smearDry.gain, 1 - sg, t, 0.03); sp(smearWet.gain, sg, t, 0.03);
     sat.curve = satCurve(ctx, 0.6 + p.drive * 2.4);
     sp(wg.gain, p.wow * 0.0035, t, 0.05); sp(fg.gain, p.wow * 0.00025, t, 0.05);
     sp(inR.gain, 1 - clamp(p.spread, 0, 1), t, 0.03);
@@ -232,7 +270,8 @@ function makeEcho(ctx, p, env) {
     input: io.input, output: io.output,
     set(k, v) { if (k === 'mix') io.setMix(v); else apply(); },
     retime() { apply(); },
-    dispose() { try { wow.stop(); flut.stop(); } catch (e) {} disconnectAll(io.input, io.output, io.dry, io.wet, mono, inL, inR, merge, delay, hp, lp, sat, fb, split, swap, wow, flut, wg, fg); },
+    dispose() { try { wow.stop(); flut.stop(); } catch (e) {} disconnectAll(io.input, io.output, io.dry, io.wet, mono, inL, inR, merge, delay, hp, lp, sat, fb, split, swap, wow, flut, wg, fg,
+      smearDry, smearWet, ...smearChain); },
   };
 }
 

@@ -4,7 +4,7 @@
 //   await engine.load(engine.demo); engine.play(0);
 import { clamp, dbToGain, gainToDb, num, safetyCurve, disconnectAll } from './util.js?v=11';
 import { INSTRUMENTS, INSTRUMENT_MAP, resolveParams } from './instruments.js?v=11';
-import { EFFECTS, createEffect, resolveFx } from './effects.js?v=11';
+import { EFFECTS, createEffect, resolveFx, createFeedbackTail } from './effects.js?v=11';
 import { SONGS, loadSong, songBuffer, songsInProject } from './songs.js?v=11';
 import { REVERB_TYPES } from './reverb.js?v=11';
 import { ensureBasics, ensureNight, assetMode, ensureIR } from './assets.js?v=11';
@@ -79,6 +79,48 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
   const echoToSpace = ctx.createGain(); echoToSpace.gain.value = 0.35; echo.ret.connect(echoToSpace); echoToSpace.connect(space.input);
   let masterFx = [], masterSig = '';
 
+  // [Pro upgrade 3] Space freeze: a holdable feedback tail (the reverb tails' own network) fed by the Space chain's
+  // output. While Hold is off it quietly listens (RT 8 s gains, output muted); Hold gates its input, raises the loop
+  // gains to 1.0 and fades its output in - the captured tail sustains. Releasing restores the RT gains and the
+  // output fades out over ~2.5 s. Its output lands on the Space return, so the return fader and ducking still apply.
+  const freezeSend = ctx.createGain();
+  const freezeNet = createFeedbackTail(ctx, { rt: 8, fc: 9000, holdable: true });
+  const freezeOut = ctx.createGain(); freezeOut.gain.value = 0;
+  space.chainOut.connect(freezeSend); freezeSend.connect(freezeNet.input);
+  freezeNet.output.connect(freezeOut); freezeOut.connect(space.ret);
+  let spaceHold = false;
+  function syncSpaceExtras(t = ctx.currentTime) {
+    const hold = !!project?.buses?.space?.hold;
+    if (hold === spaceHold) return;
+    spaceHold = hold;
+    freezeNet.setHold(hold, t);
+    freezeOut.gain.setTargetAtTime(hold ? 1.2 : 0, t, hold ? 0.12 : 0.8);
+  }
+  // [Pro upgrade 4] Reverb ducking: an envelope follower on the dry mix (every track's mute tap, before the buses)
+  // breathes the Space return down while the music plays and lets the tail bloom in the gaps.
+  const duckGain = ctx.createGain();
+  space.ret.disconnect(sum); space.ret.connect(duckGain); duckGain.connect(sum);
+  const keyBus = ctx.createGain(), keyAnalyser = ctx.createAnalyser(); keyAnalyser.fftSize = 1024;
+  keyBus.connect(keyAnalyser);
+  let duckEnv = 0, duckTarget = 1, duckLastT = -1;
+  function duckUpdate(now) {
+    const depth = clamp(num(project?.buses?.space?.duck, 0), 0, 1);
+    const dt = duckLastT < 0 ? 0.025 : Math.min(0.5, Math.max(0.001, now - duckLastT));
+    duckLastT = now;
+    if (depth <= 0) {
+      duckEnv = 0;
+      if (duckTarget !== 1) { duckTarget = 1; duckGain.gain.setTargetAtTime(1, ctx.currentTime, 0.05); }
+      return;
+    }
+    const buf = keyAnalyser._buf || (keyAnalyser._buf = new Float32Array(keyAnalyser.fftSize));
+    keyAnalyser.getFloatTimeDomainData(buf);
+    let pk = 0; for (let i = 0; i < buf.length; i++) { const a = Math.abs(buf[i]); if (a > pk) pk = a; }
+    const k = pk > duckEnv ? 1 - Math.exp(-dt / 0.05) : 1 - Math.exp(-dt / 0.3);   // attack 50 ms, release 300 ms
+    duckEnv += (pk - duckEnv) * k;
+    duckTarget = 1 - depth * Math.min(1, duckEnv * 3.0);   // key trim: the tap is post-fader, so typical program peaks (~0.3) should nearly reach full depth
+    duckGain.gain.setTargetAtTime(duckTarget, ctx.currentTime, 0.03);
+  }
+
   // Light mode: one shared short room (impulse <= 2.5 s, no shimmer) on the Space return. Every reverb in the project
   // (Space bus, track inserts) sends its wet share there instead of running its own convolver.
   let lightRoom = null;
@@ -89,6 +131,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
     if (!lightRoom) {
       lightRoom = createEffect(ctx, 'reverb', spec, { ...env, light: false, irLight: true });
       lightRoom.output.connect(space.ret); env.lightRoomInput = lightRoom.input;
+      lightRoom.output.connect(freezeSend);   // [Pro upgrade 3] the freeze loop hears the shared room too
     } else for (const k of ['type', 'size', 'tone', 'preDelay']) if (lightRoom.params[k] !== spec[k]) lightRoom.set(k, spec[k]);
   }
   const voiceCap = def => (env.light ? Math.max(2, Math.ceil(def.maxVoices / 2)) : def.maxVoices);
@@ -142,6 +185,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
     const msig = sigOf(project.master.fx);
     if (msig !== masterSig) { masterFx = buildChain(project.master.fx, masterFxIn, masterFxOut, masterFx); masterSig = msig; } else syncFxParams(masterFx, project.master.fx);
     applyMaster();
+    syncSpaceExtras();   // [Pro upgrade 3] hold state lives on the bus spec, beside returnDb
   }
   function applyMaster(t = ctx.currentTime) {
     const m = project.master, atm = clamp(num(m.atmosphere, 0.5), 0, 1);
@@ -160,6 +204,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
     tr.analyser.fftSize = 1024; tr.buf = new Float32Array(1024);
     tr.chainOut.connect(tr.fader); tr.fader.connect(tr.panner); tr.panner.connect(tr.mute);
     tr.mute.connect(sum); tr.mute.connect(tr.sendSpace); tr.mute.connect(tr.sendEcho); tr.mute.connect(tr.analyser);
+    tr.mute.connect(keyBus);   // [Pro upgrade 4] the ducking follower listens to the dry mix here
     tr.sendSpace.connect(space.input); tr.sendEcho.connect(echo.input);
     stats.nodes += 9;
     tracks.set(spec.id, tr);
@@ -349,6 +394,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
 
   function tick(horizon) {
     if (!project) return;
+    duckUpdate(horizon ?? ctx.currentTime);   // [Pro upgrade 4] follower runs on the scheduler's clock, live and offline
     const hz = horizon ?? (ctx.currentTime + lookahead());
     const budget = offline ? Infinity : SLICE_MS;
     if (playing && !drain(budget)) { more(); }    // unfinished work first; new ranges wait for the next slice
@@ -581,7 +627,9 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
       if (target.bus) {
         const bus = target.bus === 'echo' ? echo : space, spec = project.buses[target.bus === 'echo' ? 'echo' : 'space'];
         if (target.fx !== undefined) { setFx(bus.fx, spec.fx, +target.fx, paramId, value, () => { bus.sig = ''; syncBusesAndMaster(); }); if (env.light) syncLightRoom(); return; }
-        spec[paramId] = value; applyMaster(t); return;
+        spec[paramId] = value; applyMaster(t);
+        if (target.bus === 'space') syncSpaceExtras(t);   // [Pro upgrade 3] 'hold' (duck reads the spec directly)
+        return;
       }
       const spec = project.tracks.find(s => s.id === target.track), tr = tracks.get(target.track);
       if (!spec || !tr) return;
@@ -602,6 +650,11 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
       }
     },
 
+    /** [Pro upgrade 3+4] Space bus extras, for the UI and tests: freeze hold state and the ducking follower. */
+    busState() {
+      return { space: { hold: spaceHold, duck: clamp(num(project?.buses?.space?.duck, 0), 0, 1),
+        duckEnv: +duckEnv.toFixed(4), duckTarget: +duckTarget.toFixed(4) } };
+    },
     meter(trackId) {
       const a = trackId === 'master' || trackId === undefined ? analyser : tracks.get(trackId)?.analyser;
       if (!a) return { peakDb: -120, rmsDb: -120 };
@@ -661,7 +714,9 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
       for (const v of allVoices.slice()) { try { v.kill(ctx.currentTime); } catch (e) { } }
       for (const id of [...tracks.keys()]) removeTrack(id);
       for (const f of [...space.fx, ...echo.fx, ...masterFx, masterTape, lightRoom]) f && f.dispose();
-      disconnectAll(sum, masterFxIn, masterFxOut, masterVol, limiter, unmakeup, safety, output, analyser, space.input, space.chainOut, space.ret, echo.input, echo.chainOut, echo.ret, echoToSpace);
+      freezeNet.dispose();   // [Pro upgrade 3]
+      disconnectAll(sum, masterFxIn, masterFxOut, masterVol, limiter, unmakeup, safety, output, analyser, space.input, space.chainOut, space.ret, echo.input, echo.chainOut, echo.ret, echoToSpace,
+        freezeSend, freezeOut, duckGain, keyBus, keyAnalyser);   // [Pro upgrade 3+4]
       project = null;
     },
   };
