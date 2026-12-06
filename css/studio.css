@@ -683,3 +683,9 @@ html.pc-only .pconly { display: flex; flex-direction: column; align-items: cente
 .rhythm-pop { grid-template-columns: minmax(0, 1fr); }
 .rhythm-pop .rh-sec, .rhythm-pop .row { min-width: 0; }
 .key.groove { white-space: normal; min-width: 0; }
+
+/* [Pro upgrades] export loudness row, Space hold cell, song stretch unit */
+#exp-loudness { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#exp-loudness .label { margin-right: 2px; }
+.hold-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.stretch-unit .opts { display: flex; gap: 4px; flex-wrap: wrap; }
