@@ -103,6 +103,10 @@ const drums = {
       kickTune: -3, kickDecay: 1.2, kickLevel: 0.85, snareTune: -1, snareDecay: 1.4, snareLevel: 0.7, clapDecay: 1.6, clapLevel: 0.65, rimLevel: 0.7,
       hatDecay: 1.3, hatLevel: 0.55, ohatDecay: 1.4, ohatLevel: 0.5, shakerDecay: 1.4, shakerLevel: 0.7, tomDecay: 1.4, tomLevel: 0.75,
       cowbellLevel: 0.45, crashDecay: 1.5, crashLevel: 0.5, riserDecay: 1.5, riserLevel: 0.7 }) },
+    // [Neon Drive] a LinnDrum/DMX voice: kick tuned up toward the period ~90 Hz body, snare down 2.5 st, grit low
+    { id: 'neon-84', name: 'Neon 84', params: kit({ punch: 0.75, tone: 0.7, grit: 0.15, decay: 1,
+      kickTune: 5, kickDecay: 0.7, kickLevel: 1.05, snareTune: -2.5, snareDecay: 0.9, snareLevel: 1.1, clapDecay: 1.1, clapLevel: 0.7,
+      hatTune: 1, hatDecay: 0.75, hatLevel: 0.8, ohatDecay: 0.9, ohatLevel: 0.7, tomDecay: 1.1, tomLevel: 1.1, crashLevel: 0.5, riserLevel: 0.8 }) },
   ],
   voice(ctx, env, p, midi, vel, t) {
     const d = DRUM_BY_MIDI[clamp(Math.round(midi), 36, 51)] || DRUM_BY_MIDI[36];
