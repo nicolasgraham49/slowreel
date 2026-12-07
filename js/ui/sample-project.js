@@ -43,6 +43,6 @@ export const SAMPLE_PROJECT = {
   ],
   buses: { space: { fx: [{ id: 'reverb', params: { type: 'cathedral', mix: 1, tone: 0.5 }, bypass: false }] },
     echo: { fx: [{ id: 'tape-delay', params: { time: 0.66, feedback: 0.45, tone: 0.4, mix: 1 }, bypass: false }] } },
-  master: { volumeDb: 0, atmosphere: 0.5, fx: [] },
+  master: { volumeDb: -3, atmosphere: 0.5, fx: [] },   // [Soul Tuning] default VOLUME -3
   createdAt: 0, updatedAt: 0,
 };
