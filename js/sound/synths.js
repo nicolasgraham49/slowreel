@@ -84,8 +84,6 @@ const supersaw = {
     { id: 'night-drive', name: 'Night Drive', params: { tone: 0.3, detune: 0.6, swell: 0.2, drift: 0.55, resonance: 0.35, release: 0.35, sub: 0.35 } },
     { id: 'garage-stab', name: 'Garage Stab', params: { tone: 0.55, detune: 0.5, swell: 0, drift: 0.15, width: 0.7, release: 0.15, level: 0.9 } },
     { id: 'frozen-choir-saw', name: 'Frozen Saws', params: { tone: 0.38, detune: 0.8, swell: 0.9, drift: 0.75, width: 1, release: 0.9, level: 0.9 } },
-    // [Neon Drive] the Juno pad: detuned saws, slow drift, wide - dress it with Tape Chorus (0.5 Hz / 0.55 / 0.5)
-    { id: 'neon-juno', name: 'Neon Juno', params: { tone: 0.5, detune: 0.35, swell: 0.35, drift: 0.5, width: 1, release: 0.7, level: 0.95 } },
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
@@ -209,8 +207,6 @@ const lead = {
     { id: 'square-whistle', name: 'Square Whistle', params: { glide: 0.25, vibrato: 0.45, tone: 0.35, shape: 1, detune: 0, breath: 0.3, level: 0.85 } },
     { id: 'night-saw', name: 'Night Saw', params: { glide: 0.55, vibrato: 0.25, tone: 0.6, shape: 0, detune: 0.6, attack: 0.05, level: 0.8 } },
     { id: 'sine-flute', name: 'Sine Flute', params: { glide: 0.2, vibrato: 0.5, tone: 0.15, shape: 0.5, detune: 0.1, attack: 0.3, breath: 0.55, level: 1.15 } },
-    // [Neon Drive] the night-drive lead: long glide, late vibrato - dress with Tape Chorus (0.5 / 0.5 / 0.4) + dotted-8th echo
-    { id: 'neon-lead', name: 'Neon Lead', params: { glide: 0.5, vibrato: 0.4, tone: 0.55, shape: 0.15, detune: 0.35, attack: 0.02, release: 0.35, breath: 0.08, level: 0.9 } },
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel), gl = p.glide * p.glide * 0.6;
@@ -252,8 +248,6 @@ const bass = {
     { id: 'pluck-bass', name: 'Pluck Bass', params: {} },
     { id: 'reese', name: 'Reese', params: { sub: 0.55, pluck: 0.2, decay: 0.8, drive: 0.4, cutoff: 0.35, resonance: 0.1, detune: 0.75, glide: 0.2, level: 0.85 } },
     { id: 'soft-acid', name: 'Soft Acid', params: { sub: 0.35, pluck: 0.8, decay: 0.3, drive: 0.35, cutoff: 0.2, resonance: 0.75, glide: 0.35, level: 0.85 } },
-    // [Neon Drive] the Juno engine: sub + saws, filter parked ~600 Hz, decay 0.35 = the ~140 ms filter fall per 8th note
-    { id: 'neon-bass', name: 'Neon Bass', params: { sub: 0.55, pluck: 0.55, decay: 0.35, drive: 0.3, cutoff: 0.32, resonance: 0.15, detune: 0.05, glide: 0, release: 0.05, level: 1 } },
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel), gl = p.glide * p.glide * 0.4;
