@@ -5,13 +5,14 @@
 // texture needs one, and a guide. Loading a World leaves Nico one click from making music: press play on the keys, or
 // open the River and let it compose in the world with him.
 //
-//   WORLDS / worldById(id)             the fourteen worlds
+//   WORLDS / worldById(id)             the fifteen worlds
 //   worldProject(world, base)          a ready-to-open project (base = { instruments, buses, colors, uid })
 //   openWorlds({ onPick })             the chooser dialog; onPick(world)
 //   worldGuideFor(project, scaleName)  a recipe-shaped guide for recipes-panel openTips
 //   riverRoles(project)                [{trackId, role}] for the River, from the project's world
 import { h, icon } from './controls.js?v=11';
 import { scaleById, keyIndex } from './theory.js?v=11';   // [Access fix] starter clips use the River's own scale math
+import { grooveTrack } from './grooves.js?v=11';   // [Neon Drive] a world track can carry a groove (its drum clips)
 
 const fx = (id, params) => ({ id, params, bypass: false });
 const room = (type, o = {}) => ({ type, mix: 1, size: 1.4, tone: 0.45, preDelay: 0.03, shimmer: 0, ...o });
@@ -325,6 +326,37 @@ export const WORLDS = [
       'River: Forest + Calm is a walk, not a song. Let it wander, and play the Koto when a clearing opens.',
     ],
   },
+  // [Neon Drive] the synthwave world: dreamwave at 92 BPM, A minor, the night-drive loop Am - F - C - G.
+  // The drums arrive as groove clips (four on the floor, gated snare), the bass starter clip pulses in 8ths
+  // (pulseBass), and the gated reverb rides on the drum track until it can live on a bus of its own.
+  {
+    id: 'neon-drive', title: 'Neon Drive', sub: 'dreamwave · the night freeway', accent: '#E84E9B',
+    line: 'A pulse bass that never stops, four-on-the-floor drums with a gated snare, a chorused Juno pad and DX bells - the freeway at night, 1984.',
+    bpm: 92, key: 'A', scale: 'minor', scaleName: 'Minor (natural)', bars: 32, atmosphere: 0.5, spaceDb: 1, pulseBass: true,
+    spaceFx: fx('reverb', room('plate', { size: 1.2, tone: 0.55, preDelay: 0.02 })),
+    echoFx: fx('echo', echoBus({ beats: 0.75, feedback: 0.5, tone: 0.45, wow: 0.25, drive: 0.2, spread: 0.8 })),
+    tracks: [
+      { name: 'Neon drums', inst: 'drums', preset: 'neon-84', vol: -7, space: 0.25, groove: 'neondrive',
+        fx: [fx('reverb', { type: 'gated', mix: 0.55, size: 1, tone: 0.6, preDelay: 0, shimmer: 0 })] },
+      { name: 'Pulse bass', inst: 'synthbass', preset: 'neon-bass', vol: -9, space: 0.08, river: 'bass',
+        fx: [fx('pump', { source: 'beat', rate: '1', depth: 0.55, shape: 0.5 })] },
+      { name: 'Juno pad', inst: 'supersaw', preset: 'neon-juno', vol: -11, space: 0.5, echo: 0.1, river: 'pad',
+        fx: [fx('chorus', { rate: 0.5, depth: 0.55, mix: 0.5 }), fx('pump', { source: 'beat', rate: '1', depth: 0.45, shape: 0.55 })] },
+      { name: 'DX bells', inst: 'fmkeys', preset: 'bell-tines', vol: -12, pan: 0.12, space: 0.45, echo: 0.3, river: 'sparkle',
+        arp: { on: true, rate: '1/16', pattern: 'up', octaves: 2, gate: 0.55, swing: 0 } },
+      { name: 'Night lead', inst: 'lead', preset: 'neon-lead', vol: -10, pan: -0.06, space: 0.5, echo: 0.32, river: 'melody',
+        fx: [fx('chorus', { rate: 0.5, depth: 0.5, mix: 0.4 })] },
+      { name: 'Tape haze', inst: 'texture', preset: 'cassette-hiss', vol: -24, space: 0.05, bed: 60, river: 'bed' },
+    ],
+    riverCfg: { chords: [0, 5, 2, 6], chordBeats: 8, reg: { bass: 2, pad: 3, melody: 4, sparkle: 5 }, density: 0.45 },
+    tips: [
+      'This is dreamwave - synthwave slowed to a cruise. The loop is Am - F - C - G, the night-drive progression, at 92 BPM. Press play and ride it a while before you touch anything.',
+      'The Pulse bass never stops: 8th-note roots under every chord, ducking under the kick (the Pump on it). Its starter clip is ordinary notes - open it in Notes and bend the rhythm to your own drive.',
+      'The Neon drums carry a gated snare - a huge reverb chopped off dead, the 1984 fingerprint (the Gated reverb on the drum track). The tom fills land at the end of every 8 bars.',
+      'The night-drive arc: the groove holds a short intro, then the drums roll from bar 5. Mute the drums for a breakdown, bring the Night lead in when the road opens, strip back near the end.',
+      'River: Neon Drive + Calm composes in this world too - it plays the pad, bass, bells and lead live, over the drum clips that are already on the tape.',
+    ],
+  },
 ];
 export const worldById = id => WORLDS.find(w => w.id === id) || null;
 
@@ -356,6 +388,11 @@ function starterClip(w, o, uid) {
   for (let ci = 0; ci < nChords; ci++) {
     const root = cfg.chords[ci], s0 = ci * cb;
     if (o.river === 'pad') for (const d of [root, root + 2, root + 4]) notes.push({ p: degMidi(w, d, reg.pad ?? 3), s: s0, d: cb - 0.4, v: 0.5 });
+    else if (o.river === 'bass' && w.pulseBass) {
+      // [Neon Drive] a pulse-bass world: the starter clip writes 8th-note root pulses for the whole chord
+      // (accented on the beats) instead of one held root - the drive lives in the clip, editable like any other.
+      for (let s = 0; s < cb; s += 0.5) notes.push({ p: degMidi(w, root, reg.bass ?? 2), s: s0 + s, d: 0.42, v: s % 4 === 0 ? 0.68 : Number.isInteger(s) ? 0.58 : 0.46 });
+    }
     else if (o.river === 'bass') notes.push({ p: degMidi(w, root, reg.bass ?? 2), s: s0, d: cb * 0.9, v: 0.55 });
     else if (o.river === 'melody') notes.push({ p: degMidi(w, root + 4, reg.melody ?? 4), s: s0 + cb * 0.25, d: cb * 0.5, v: 0.55 });
     else if (o.river === 'sparkle') notes.push({ p: degMidi(w, scaleLen + root, reg.sparkle ?? 5), s: s0 + cb * 0.5, d: 1.5, v: 0.45 });
@@ -376,6 +413,10 @@ export function worldProject(w, { instruments, buses, colors, uid }) {
     if (o.bed) t.clips.push({ id: uid('c'), name: o.name, startBeat: 0, lengthBeats: len, notes: [{ p: o.bed, s: 0, d: len - 0.5, v: 0.5 }] });
     // [Access fix] pitched River-role tracks (not beds) get a starter clip so they sound on Play without the River
     else if (o.river && STARTER_ROLES.has(o.river)) { const sc = starterClip(w, o, uid); if (sc) t.clips.push(sc); }
+    if (o.arp) t.arp = JSON.parse(JSON.stringify(o.arp));   // [Neon Drive] per-track arpeggiator settings ride along with the world
+    // [Neon Drive] a world track can carry a groove: the groove generator writes its drum clips across the tape
+    // (the track keeps the world's own name, colour and mix; only the clips and the groove id come from the groove)
+    if (o.groove) { const gt = grooveTrack(o.groove, { bpm: w.bpm, lengthBars: w.bars, beatsPerBar: B }, { uid, color: t.color }); if (gt) { t.clips.push(...gt.clips); t.groove = o.groove; } }
     return t;
   });
   const b = JSON.parse(JSON.stringify(buses));
