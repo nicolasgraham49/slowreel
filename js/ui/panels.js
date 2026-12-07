@@ -349,9 +349,9 @@ function masterStrip() {
   const mt = meter({ height: 108 }); mixRefs.master = mt;
   const lim = h('div', { class: 'limit', id: 'limit-led' }, h('i'), 'Limit -1 dB');
   mixRefs.limit = lim;
+  // [Soul Tuning] no Atmos knob here either: atmosphere is automatic in the engine now. The master strip is
+  // the fader, the meter and the limit LED - nothing to manage.
   return h('div', { class: 'unit strip master' }, h('span', { class: 'sname', text: 'Master', style: { '--c': 'var(--ink)' } }),
-    knob({ id: 'atmosphere', name: 'Atmos', min: 0, max: 1, default: 0.5 }, { value: m.atmosphere ?? 0.5, size: 'sm', color: 'var(--signal)', idPrefix: 'mx',
-      ...live(v => { S.project.master.atmosphere = v; S.engine.setParam({ master: true }, 'atmosphere', v); emit('master-sync'); }, { type: 'master' }) }),
     h('div', { class: 'fz' }, fd, mt), db, lim);
 }
 /** Called by the app loop: levels {trackId: {peakDb, rmsDb}}, master {peakDb, rmsDb}. */

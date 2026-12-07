@@ -151,7 +151,7 @@ function normalized(src) {
   p.loop = p.loop || { on: false, startBeat: 0, endBeat: 16 };
   p.buses = p.buses || {}; p.buses.space = p.buses.space || { fx: [] }; p.buses.echo = p.buses.echo || { fx: [] };
   p.buses.space.fx = p.buses.space.fx || []; p.buses.echo.fx = p.buses.echo.fx || [];
-  p.master = p.master || { volumeDb: 0, atmosphere: 0.5, fx: [] }; p.master.fx = p.master.fx || [];
+  p.master = p.master || { volumeDb: -3, atmosphere: 0.5, fx: [] }; p.master.fx = p.master.fx || [];   // [Soul Tuning] default VOLUME -3
   p.tracks.forEach(t => { t.sends = t.sends || { space: 0.4, echo: 0 }; t.fx = t.fx || []; t.clips = t.clips || []; t.clips.forEach(c => { if (!c.song) c.notes = c.notes || []; }); });
   return p;
 }

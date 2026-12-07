@@ -237,9 +237,20 @@ export function addTrack(kind, opts = {}) {
     // [Soul Studio] a Soul-family instrument arrives already in a room: generous Space (and a breath of Echo) by
     // default, so a single soft note blooms instead of landing dry. The sends are marked manual, in Auto mix's
     // own language, so a re-mix leaves the room he was given; everything else (level, pan) still auto-mixes.
-    const soul = def.region === 'Soul';
-    t = { id, name: opts.name || def.name, color, kind: 'instrument', instrument: { id: def.id, preset: opts.preset || def.presets[0]?.id || '', params: opts.params || {} }, volumeDb: -6, pan: 0, mute: false, solo: false, sends: soul ? { space: 0.62, echo: 0.2 } : { space: 0.45, echo: 0.12 }, fx: [], clips: [] };
-    if (soul) t.mixManual = { space: true, echo: true };
+    // [Soul Tuning] Space is automatic now - there is no deck knob - so EVERY family carries its own tasteful
+    // default sends, chosen for the family's role (bass stays near-dry so it never muddies; bells and voices
+    // get air). All marked manual so Auto Mix never dries out the room a track arrived with.
+    const FAMILY_SENDS = {
+      'Soul': { space: 0.62, echo: 0.2 }, 'Piano & Keys': { space: 0.5, echo: 0.1 },
+      'Pads & Air': { space: 0.55, echo: 0.15 }, 'Bells & Glass': { space: 0.55, echo: 0.18 },
+      'Strings & Plucked': { space: 0.45, echo: 0.1 }, 'Bass & Low': { space: 0.18, echo: 0.04 },
+      'Textures & Tape': { space: 0.35, echo: 0.08 }, 'Drums': { space: 0.22, echo: 0.06 },
+      'Samplers': { space: 0.35, echo: 0.1 }, 'Voices': { space: 0.55, echo: 0.15 },
+      'Korean': { space: 0.5, echo: 0.14 }, 'Chinese': { space: 0.5, echo: 0.14 }, 'Japanese': { space: 0.5, echo: 0.14 },
+    };
+    const sends = FAMILY_SENDS[def.region] || { space: 0.45, echo: 0.12 };
+    t = { id, name: opts.name || def.name, color, kind: 'instrument', instrument: { id: def.id, preset: opts.preset || def.presets[0]?.id || '', params: opts.params || {} }, volumeDb: -6, pan: 0, mute: false, solo: false, sends: { ...sends }, fx: [], clips: [] };
+    t.mixManual = { space: true, echo: true };
   }
   edit(p => { p.tracks.push(t); }, { type: 'all' });
   S.sel.trackId = id; S.sel.clipId = null; emit('select');

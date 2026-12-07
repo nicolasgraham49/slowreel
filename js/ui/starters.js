@@ -136,7 +136,7 @@ const newId = () => 'p-' + Date.now().toString(36) + Math.random().toString(36).
 
 export function blankProject({ buses }) {
   return { ...base0(), id: newId(), name: 'Untitled tape', bpm: 70, key: 'C', scale: 'major', lengthBars: 16,
-    loop: { on: false, startBeat: 0, endBeat: 16 }, tracks: [], buses: JSON.parse(JSON.stringify(buses)), master: { volumeDb: 0, atmosphere: 0.5, fx: [] } };
+    loop: { on: false, startBeat: 0, endBeat: 16 }, tracks: [], buses: JSON.parse(JSON.stringify(buses)), master: { volumeDb: -3, atmosphere: 0.5, fx: [] } };   // [Soul Tuning] default VOLUME -3
 }
 
 export function starterProject(st, { instruments, buses, colors, uid }) {

@@ -91,7 +91,9 @@ export async function createEngine({ context }) {
     const rv = project.buses?.space?.fx?.[0] || { id: 'reverb', params: {} };
     const type = fxP(rv, 'type') || 'hall';
     if (type !== reverbKey) { reverbKey = type; conv.buffer = makeImpulse(ctx, REVERB_PRESETS[type] || REVERB_PRESETS.hall); }
-    const atm = project.master?.atmosphere ?? 0.5;
+    // [Soul Tuning] atmosphere is automatic (mirrors the real engine's fixed low setting; the mock is a
+    // fallback, so it uses the middle of the auto range rather than counting texture tracks)
+    const atm = 0.42;
     spaceTone.frequency.value = 1500 + 9000 * fxP(rv, 'tone');
     spaceOut.gain.value = fxP(rv, 'mix') * (0.5 + atm) * dbToGain(project.buses?.space?.returnDb ?? 0);
     const ec = project.buses?.echo?.fx?.[0] || { id: 'tape-delay', params: {} };

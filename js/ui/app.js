@@ -89,7 +89,7 @@ function normalize(p) {
   p.loop = p.loop || { on: false, startBeat: 0, endBeat: 16 };
   p.buses = p.buses || {}; p.buses.space = p.buses.space || { fx: [] }; p.buses.echo = p.buses.echo || { fx: [] };
   p.buses.space.fx = p.buses.space.fx || []; p.buses.echo.fx = p.buses.echo.fx || [];
-  p.master = p.master || { volumeDb: 0, atmosphere: 0.5, fx: [] }; p.master.fx = p.master.fx || [];
+  p.master = p.master || { volumeDb: -3, atmosphere: 0.5, fx: [] }; p.master.fx = p.master.fx || [];   // [Soul Tuning] default VOLUME -3
   p.tracks.forEach(t => { t.sends = t.sends || { space: 0.4, echo: 0 }; t.fx = t.fx || []; t.clips = t.clips || []; t.clips.forEach(c => { if (!c.song) c.notes = c.notes || []; }); });
 }
 
@@ -107,15 +107,13 @@ function buildMasterCtl() {
   const el = $('masterctl'); el.textContent = '';
   const p = S.project;
   const live = (fn) => ({ onInput: fn, onCommit: v => { fn(v); edit(() => {}, { type: 'master' }); S.saver?.touch(); } });
-  masterKnobs.atm = knob({ id: 'atmosphere', name: 'Atmos', min: 0, max: 1, default: 0.5 }, { value: p.master.atmosphere ?? 0.5, color: 'var(--signal)', idPrefix: 'm',
-    ...live(v => { S.project.master.atmosphere = v; S.engine.setParam({ master: true }, 'atmosphere', v); }) });
-  masterKnobs.space = knob({ id: 'space', name: 'Space', min: -24, max: 6, default: 0, unit: 'dB' }, { value: p.buses.space.returnDb ?? 0, color: 'var(--cobalt)', idPrefix: 'm',
-    ...live(v => { S.project.buses.space.returnDb = v; S.engine.setParam({ bus: 'space' }, 'returnDb', v); }) });
-  masterKnobs.vol = knob({ id: 'volume', name: 'Volume', min: -24, max: 6, default: 0, unit: 'dB' }, { value: p.master.volumeDb ?? 0, idPrefix: 'm',
+  // [Soul Tuning] Atmos and Space are automatic now (engine-side atmosphere; per-family Space sends on each
+  // track) - the deck keeps only the one knob that is truly his: VOLUME. Its default on new tapes is -3 dB.
+  masterKnobs.vol = knob({ id: 'volume', name: 'Volume', min: -24, max: 6, default: -3, unit: 'dB' }, { value: p.master.volumeDb ?? -3, idPrefix: 'm',
     ...live(v => { S.project.master.volumeDb = v; S.engine.setParam({ master: true }, 'volumeDb', v); }) });
-  el.append(masterKnobs.atm, masterKnobs.space, masterKnobs.vol);
+  el.append(masterKnobs.vol);
 }
-on('master-sync', () => { masterKnobs.atm?.set(S.project.master.atmosphere ?? 0.5); masterKnobs.vol?.set(S.project.master.volumeDb ?? 0); });
+on('master-sync', () => { masterKnobs.vol?.set(S.project.master.volumeDb ?? -3); });
 function syncHeader() {
   const p = S.project;
   bpmIn.value = p.bpm; keySel.value = String(p.key || 'C').replace(/m$/, ''); scaleSel.value = p.scale || 'major'; lenIn.value = p.lengthBars;
