@@ -11,6 +11,7 @@ import { DRUM_INSTRUMENTS, DRUMS, DRUM_MAP } from './drums.js?v=11';
 import { SAMPLER } from './sampler.js?v=11';
 import { VOCALS } from './vocals.js?v=11';
 import { WORLD_SOUNDS } from './worldsounds.js?v=11';
+import { SOUL_SOUNDS } from './soul.js?v=11';   // [Soul Studio]
 
 const P = (id, name, min, max, def, extra = {}) => ({ id, name, min, max, default: def, unit: '', ...extra });
 const ENUM = (id, name, options, def) => ({ id, name, min: 0, max: options.length - 1, default: def, unit: '', type: 'enum', options });
@@ -79,6 +80,7 @@ const felt = {
     P('toy', 'Toy tines', 0, 1, 0), P('detune', 'Detune', 0, 1, 0.5), P('level', 'Level', 0, 1.5, 1)],
   macros: ['felt', 'sustain', 'hammer', 'wobble'],
   presets: [
+    { id: 'snowfall-felt', name: 'Snowfall Felt', params: { felt: 0.85, sustain: 0.85, hammer: 0.22, wobble: 0.4, detune: 0.55, level: 1.05 } },   // [Soul Studio] the Øneheart shape, first
     { id: 'felt-upright', name: 'Felt Upright', params: {} },
     { id: 'toy-piano', name: 'Toy Piano', params: { felt: 0.2, sustain: 0.3, hammer: 0.25, wobble: 0.35, toy: 0.85, detune: 0.3, level: 0.8 } },
     { id: 'muted-keys', name: 'Muted Keys', params: { felt: 0.95, sustain: 0.2, hammer: 0.6, wobble: 0.15, detune: 0.4, level: 1.2 } },
@@ -126,6 +128,7 @@ const musicbox = {
     P('ratio2', 'Partial 2', 1, 8, 2), P('ratio3', 'Partial 3', 2, 16, 5.95), P('thump', 'Thump', 0, 1, 0), P('level', 'Level', 0, 1.5, 1)],
   macros: ['shine', 'ring', 'mechanism', 'wobble'],
   presets: [
+    { id: 'lullaby', name: 'Lullaby', params: { shine: 0.3, ring: 0.85, mechanism: 0.18, wobble: 0.45, level: 0.95 } },   // [Soul Studio] soft and long-ringing, first
     { id: 'music-box', name: 'Music Box', params: {} },
     { id: 'kalimba', name: 'Kalimba', params: { shine: 0.35, ring: 0.35, mechanism: 0.15, wobble: 0.15, ratio2: 5.9, ratio3: 12.7, thump: 0.6, level: 1.1 } },
     { id: 'celesta-dust', name: 'Celesta Dust', params: { shine: 0.65, ring: 0.7, mechanism: 0.1, wobble: 0.2, ratio2: 2, ratio3: 3.01, level: 0.9 } },
@@ -171,6 +174,7 @@ const strings = {
     P('solo', 'Solo', 0, 1, 0, { type: 'toggle' }), P('glass', 'Glass', 0, 1, 0, { type: 'toggle' }), P('level', 'Level', 0, 1.5, 1)],
   macros: ['bow', 'bright', 'vibrato', 'ensemble'],
   presets: [
+    { id: 'warm-embrace', name: 'Warm Embrace', params: { bow: 0.85, bright: 0.28, vibrato: 0.35, ensemble: 0.85, level: 1.05 } },   // [Soul Studio] the warm section, first
     { id: 'cassette-strings', name: 'Cassette Strings', params: {} },
     { id: 'solo-cello', name: 'Solo Cello', params: { bow: 0.35, bright: 0.45, vibrato: 0.55, ensemble: 0.1, solo: 1, level: 1.15 } },
     { id: 'slow-section', name: 'Slow Section', params: { bow: 0.9, bright: 0.25, vibrato: 0.15, ensemble: 0.6 } },
@@ -466,6 +470,37 @@ for (const d of [...SYNTHS, ...DRUM_INSTRUMENTS, SAMPLER]) { d.region = d.region
 // [Slowreel upgrade] Worlds pack (js/sound/worldsounds.js): void drone, glass keys, water drops, abyss pad, dusty keys,
 // canopy - the sounds the new Worlds and the Endless River are built from.
 for (const d of WORLD_SOUNDS) { d.region = d.region || 'Worlds'; if (!INSTRUMENT_MAP[d.id]) { INSTRUMENTS.push(d); INSTRUMENT_MAP[d.id] = d; } }
+
+// [Soul Studio] the Soul family (js/sound/soul.js): Snow Piano - registered like every other pack, then placed by
+// the family pass below.
+for (const d of SOUL_SOUNDS) { d.region = d.region || 'Soul'; if (!INSTRUMENT_MAP[d.id]) { INSTRUMENTS.push(d); INSTRUMENT_MAP[d.id] = d; } }
+
+// [Soul Studio] THE LIBRARY, BY FAMILY. The Worlds are gone: every sound that used to live inside a world is now
+// simply an instrument in this library, and the library is organised the way Nicolas feels about the sounds -
+// the expressive Soul family first (the instruments that can make you cry), then keys, pads, bells, strings,
+// the low end, textures, drums, samplers, voices, and the East Asian families he keeps for his recipes.
+// This ordered table is the single source of truth: it assigns each instrument its family (the pickers group by
+// it, see ui/state.js INST_REGIONS) and the order instruments appear inside their family. Anything not listed
+// keeps the region it was registered with, so a future pack can never silently vanish from the pickers.
+export const LIBRARY_FAMILIES = [
+  ['Soul',            ['snowpiano', 'felt', 'strings', 'musicbox', 'tapepad']],
+  ['Piano & Keys',    ['dustkeys', 'fmkeys']],
+  ['Pads & Air',      ['supersaw', 'analog', 'voxpad', 'abysspad', 'lead']],
+  ['Bells & Glass',   ['glasskeys', 'droplet', 'templebells', 'windchimes']],
+  ['Strings & Plucked', ['pluck', 'synthpluck']],
+  ['Bass & Low',      ['synthbass', 'bass808', 'drone', 'voiddrone']],
+  ['Textures & Tape', ['texture', 'canopy', 'cloud']],
+  ['Drums',           ['drums']],
+  ['Samplers',        ['chop']],
+  ['Voices',          ['femchoir', 'solovoice', 'angelpad', 'breathvox', 'vocalchops']],
+];
+{
+  const famOf = new Map(), ordOf = new Map();
+  LIBRARY_FAMILIES.forEach(([fam, ids], fi) => ids.forEach((id, ii) => { famOf.set(id, fam); ordOf.set(id, fi * 1000 + ii); }));
+  const before = new Map(INSTRUMENTS.map((d, i) => [d.id, i]));
+  for (const d of INSTRUMENTS) if (famOf.has(d.id)) d.region = famOf.get(d.id);
+  INSTRUMENTS.sort((a, b) => (ordOf.get(a.id) ?? 9000 + before.get(a.id)) - (ordOf.get(b.id) ?? 9000 + before.get(b.id)));
+}
 
 /** Full parameter values for an instrument: defaults <- preset <- overrides. */
 export function resolveParams(id, presetId, overrides = {}) {
