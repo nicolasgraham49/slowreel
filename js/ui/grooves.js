@@ -14,14 +14,13 @@ export const GROOVES = [
   { id: 'janggu', vol: -3.5, name: 'Korean janggu', short: 'Janggu', line: 'Gutgeori / jungmori feel in 12/8', inst: 'janggu', preset: 'soft-hand' },
   { id: 'taiko', vol: -2.5, name: 'Soft taiko', short: 'Taiko', line: 'Distant temple drums, soft mallets', inst: 'taiko', preset: 'soft-mallets' },
   { id: 'simple', vol: -6, name: 'Simple kick and hat', short: 'Beat', line: 'Kick on 1 and 3, soft hats', inst: 'drums', preset: 'soft-ambient' },
-  { id: 'neondrive', vol: -5, name: 'Neon Drive', short: 'Neon', line: 'Four on the floor, big snare, tom fills (1984)', inst: 'drums', preset: 'neon-84' },
 ];
 export const grooveById = id => GROOVES.find(g => g.id === id) || null;
 // vol: the fader that puts each groove about 12 dB under a -18 LUFS tape (measured alone: about -31 LUFS, rain ticks -36).
 // The calm is in the velocities (0.15-0.75); the fader only lines the kits up.
 
 // Drum Machine rows (drums.js DRUM_MAP); janggu and taiko use 36-40 (asian.js)
-const KICK = 36, RIM = 37, SNARE = 38, CLAP = 39, GHOST = 40, TOM_L = 41, HAT = 42, TOM_M = 43, SHAKER = 44, TOM_H = 45, OHAT = 46;
+const KICK = 36, RIM = 37, SNARE = 38, CLAP = 39, GHOST = 40, TOM_L = 41, HAT = 42, SHAKER = 44, OHAT = 46;
 const KUNG = 36, DEONG = 37, DEOK = 38, TTA = 39, ROLL = 40;
 const DON = 36, KA = 37, SHIME = 38, DOKO = 39, ODAIKO = 40;
 
@@ -102,21 +101,8 @@ const PATTERNS = {
     if (fill) n.push([3.5, KICK, 0.46], [3, HAT, 0.2], [3.25, HAT, 0.26], [3.5, HAT, 0.3], [3.75, HAT, 0.34]);
     return n;
   },
-  // [Neon Drive] synthwave's grid: straight 8ths/16ths, zero swing, four on the floor, snare on 2 and 4,
-  // a clap layered on the snare in section B, and a descending tom fill at each section end.
-  neondrive({ vary, fill, B }) {
-    const n = [];
-    for (const b of [0, 1, 2, 3]) n.push([b, KICK, 0.95]);              // four on the floor
-    n.push([1, SNARE, 0.95], [3, SNARE, 1]);                             // 2 and 4
-    if (B) n.push([1, CLAP, 0.4], [3, CLAP, 0.45]);                      // clap layer in section B
-    for (let s = 0; s < 16; s += 2) n.push([s / 4, HAT, s % 4 ? 0.34 : 0.5]);  // 8th hats
-    n.push([3.5, OHAT, 0.4]);                                            // off-beat open hat
-    if (vary) n.push([2.5, KICK, 0.5]);                                  // extra push
-    if (fill) return [[0, KICK, .95], [1, SNARE, .95], [2, TOM_H, .8], [2.5, TOM_M, .85], [3, TOM_L, .9], [3.5, TOM_L, .7]];
-    return n;
-  },
 };
-const SWING = { heartbeat: 0, lofi: 0.18, garage: 0.33, rain: 0, janggu: 0.3333, taiko: 0, simple: 0, neondrive: 0 };
+const SWING = { heartbeat: 0, lofi: 0.18, garage: 0.33, rain: 0, janggu: 0.3333, taiko: 0, simple: 0 };
 
 /**
  * A groove track for the project: {id, name, color, kind, instrument, groove, volumeDb, pan, sends, fx, clips}.
