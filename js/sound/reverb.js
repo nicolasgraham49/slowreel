@@ -1,5 +1,5 @@
 // reverb.js - impulse responses for the tape studio, synthesized from shaped noise (no samples).
-// Characters: plate, spring, room, hall, cathedral, gated, reverse, infinite. Generated once per (sampleRate, settings) and cached.
+// Characters: plate, spring, room, hall, cathedral, reverse, infinite. Generated once per (sampleRate, settings) and cached.
 // Every IR is normalized to unit energy per channel, and the lows under ~120 Hz are thinned so reverb never turns to mud.
 import { rng } from './util.js?v=11';
 
@@ -9,7 +9,6 @@ export const REVERB_TYPES = [
   { value: 'room',      label: 'Tape room' },
   { value: 'hall',      label: 'Hall' },
   { value: 'cathedral', label: 'Cathedral' },
-  { value: 'gated',     label: 'Gated' },
   { value: 'reverse',   label: 'Reverse' },
   { value: 'infinite',  label: 'Infinite' },
 ];
@@ -22,10 +21,6 @@ const BASE = {
   room:      { rt: 0.9, len: 1.3,  pre: 0.003, damp: 0.60, er: 10, swell: 0.003, hp: 120, lp: 9000 },
   hall:      { rt: 3.6, len: 4.6,  pre: 0.022, damp: 0.50, er: 7,  swell: 0.030, hp: 120, lp: 10000 },
   cathedral: { rt: 7.5, len: 9.0,  pre: 0.045, damp: 0.58, er: 6,  swell: 0.160, hp: 110, lp: 8500 },
-  // [Neon Drive] the AMS RMX16 "NonLin" recipe: a dense bright burst at near-constant level, cut dead at
-  // ~0.42 s (the 1984 gated snare). 'gated' in irFloats holds the envelope flat; irPlan gives it a ~6 ms end
-  // taper and never attaches the feedback tail that carries long rooms on.
-  gated:     { rt: 1.8, len: 0.45, pre: 0.002, damp: 0.12, er: 4,  swell: 0.001, hp: 300, lp: 12000, gated: true },
   reverse:   { rt: 2.4, len: 2.4,  pre: 0.0,   damp: 0.35, er: 0,  swell: 0.004, hp: 160, lp: 10000, reverse: true },
   infinite:  { rt: 28,  len: 16,   pre: 0.030, damp: 0.40, er: 0,  swell: 0.400, hp: 140, lp: 9000 },
 };
@@ -49,7 +44,6 @@ export function irPlan(type = 'hall', { size = 1, tone = 0.5, preDelay, light = 
   let rt = b.rt * size;
   let len = type === 'infinite' ? b.len * Math.min(1.25, size) : Math.min(14, b.len * size);
   let fade = type === 'infinite' ? 5 : 0.4;
-  if (b.gated) fade = 0.006;   // [Neon Drive] gated: the burst stops dead, only a ~6 ms taper keeps it click-free
   const cap = (light ? LIGHT_IR_MAX_SECONDS : IR_MAX_SECONDS) - pre;
   if (len > cap + (light ? 0 : 0.1)) {   // (a room a hair over the 6 s cap keeps its own length and fade)
     if (light) { rt = Math.min(rt, cap * 60 / 45); fade = Math.min(0.6, cap * 0.25); }   // a smaller room that still dies away
@@ -59,7 +53,7 @@ export function irPlan(type = 'hall', { size = 1, tone = 0.5, preDelay, light = 
   // A room cut while its tail is still above -40 dB (infinite, very large cathedrals) gets a feedback tail in
   // effects.js that carries the decay on at the room's own rate and darkness: {rt, fc}. Light rooms never do.
   let tail = null;
-  if (!light && !b.gated && -60 * len / rt > -40) {
+  if (!light && -60 * len / rt > -40) {
     const damp = Math.min(1, Math.max(0, b.damp + (0.5 - tone) * 0.6)), lp0 = b.lp * Math.pow(2, (tone - 0.5) * 1.2);
     tail = { rt, fc: Math.max(1500, lp0 * Math.pow(2, -7 * damp * len / rt)) };
   }
@@ -109,7 +103,7 @@ export function irFloats(sr, plan) {
       const a = 1 - Math.exp(-2 * Math.PI * fc / sr);
       const w = r() * 2 - 1;
       lp += a * (w - lp); lp2 += a * (lp - lp2);
-      let e = b.gated ? 1 : Math.exp(k60 * i);   // [Neon Drive] gated holds its level (NonLin), it does not decay
+      let e = Math.exp(k60 * i);
       if (i < swellN) e *= 0.5 - 0.5 * Math.cos(Math.PI * i / swellN);
       if (i >= n - fadeN) e *= 0.5 + 0.5 * Math.cos(Math.PI * (i - (n - fadeN)) / fadeN);
       let s = lp2 * e;
