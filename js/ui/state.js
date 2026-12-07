@@ -93,12 +93,12 @@ export function resetHistory() { undo.length = 0; redo.length = 0; pending = nul
 export const optId = o => (o && typeof o === 'object' ? (o.id ?? o.value) : o);
 export const optName = o => (o && typeof o === 'object' ? (o.name ?? o.label ?? o.id ?? o.value) : String(o));
 export const instDef = id => S.engine?.instruments.find(i => i.id === id) || null;
-/** Instruments grouped for pickers: Slowreel's own first, the Antent pack (synths, bass, drums, samplers), then the
- *  East Asian pack by region. */
-// [Access fix] 'Worlds' first: the world instruments (Abyss Pad / Dark pad and friends) used to sit behind the
-// whole core 'Slowreel' group in the picker and the Sound tab, so they read as locked away. They are not -
-// they are ordinary instruments, and now their group leads both lists.
-export const INST_REGIONS = ['Worlds', '', 'Pads & Synths', 'Bass', 'Drums', 'Samplers', 'Voices', 'Korean', 'Chinese', 'Japanese'];
+/** Instruments grouped for pickers, by family (see LIBRARY_FAMILIES in sound/instruments.js): the Soul family
+ *  leads - the expressive instruments Nicolas plays from the heart - then keys, pads, bells, strings, low end,
+ *  textures, drums, samplers, voices, and the East Asian families. */
+// [Soul Studio] the Worlds group is gone: the world instruments were dissolved into the families above
+// (Abyss Pad is in Pads & Air now, Glass Keys and Water Drops in Bells & Glass, the Canopy in Textures & Tape).
+export const INST_REGIONS = ['Soul', 'Piano & Keys', 'Pads & Air', 'Bells & Glass', 'Strings & Plucked', 'Bass & Low', 'Textures & Tape', 'Drums', 'Samplers', 'Voices', 'Korean', 'Chinese', 'Japanese', ''];
 export const instGroups = () => INST_REGIONS.map(r => ({ region: r, label: r || 'Slowreel', items: (S.engine?.instruments || []).filter(d => (d.region || '') === r) })).filter(g => g.items.length);
 export const fxDef = id => S.engine?.effects.find(e => e.id === id) || null;
 export const isSongParam = p => Array.isArray(p.options) && p.options.length > 3 && p.options.every(o => /^[a-z0-9-]+$/.test(optId(o))) && p.options.some(o => optId(o) === 'sleepy-rain');

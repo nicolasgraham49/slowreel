@@ -49,7 +49,7 @@ function renderSound() {
   } else {
     const def = instDef(t.instrument.id);
     // cartridges: instrument picker
-    // cartridges grouped by region (Slowreel's own, then Korean / Chinese / Japanese)
+    // cartridges grouped by family (Soul first - see LIBRARY_FAMILIES in sound/instruments.js)
     const carts = h('div', { class: 'cart-groups', 'data-scroll': '' });
     let ci = 0;
     for (const g of instGroups()) {

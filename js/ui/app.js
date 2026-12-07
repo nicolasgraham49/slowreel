@@ -1,6 +1,6 @@
 // app.js - Slowreel boot + the deck (transport, counter, master), Nico's tapes, projects, export dialog, the dock,
 // QWERTY playing / recording, keyboard shortcuts, the visual loop and the test hook window.__studio.
-import { S, on, emit, edit, track, clipOf, clamp, uid, clone, bpb, songBeats, fmtTime, isSongTrack, instDef, isSongParam,
+import { S, on, emit, edit, track, clipOf, clamp, uid, clone, bpb, songBeats, fmtTime, isSongTrack, instDef, instGroups, isSongParam,
   doUndo, doRedo, canUndo, canRedo, resetHistory } from './state.js?v=11';
 import { h, icon, knob } from './controls.js?v=11';
 import { loadEngine } from './engine.js?v=11';
@@ -21,8 +21,7 @@ import { initVisual, openVisual, isVisualOpen, exportVideoFor } from '../visual/
 import { mountStudio3D } from '../ui3d/studio3d.js?v=11';
 import { initSteps, renderSteps, isDrumTrack } from './steps.js?v=11';
 import { openChooser, closeChooser, blankProject, starterProject as styleStarter, guideFor, starterById } from './starters.js?v=11';
-import { WORLDS, openWorlds, closeWorlds, worldById, worldProject, worldGuideFor } from './worlds.js?v=11';
-import { initRiver, openRiver, startRiver, stopRiver, captureRiver, riverInfo } from './river.js?v=11';
+import { worldById, worldGuideFor } from './worlds.js?v=11';   // [Soul Studio] data only: deck tint + guide for legacy world tapes
 import { createLiveArp } from '../sound/arp.js?v=11';
 import { CK, CHORD_STYLES, chordExtras, setChordKeys, setChordStyle, styleById } from './chordkeys.js?v=11';
 import { initRhythm, onPlay, onStop, countIn, wantsCountIn, afterRecording, tightenTools, settingsRows, newTapeMix, applyAutoMix, closePop,
@@ -66,7 +65,7 @@ function demoCopy() { const d = clone(S.engine.demo); d.id = 'demo'; d.schema = 
 
 async function openProject(p, { fresh } = {}) {
   S.project = p; normalize(p);
-  // [Slowreel upgrade] a world tape tints the deck with its colour (css/worlds.css); other tapes clear it
+  // [Soul Studio] a legacy world tape still tints the deck with its colour (css/worlds.css); other tapes clear it
   document.body.dataset.world = p.world || '';
   document.body.style.setProperty('--world-accent', worldById(p.world)?.accent || 'transparent');
   if (p.autoMix?.on) applyAutoMix(p);   // Auto mix on this tape: refresh it on load (idempotent). Older tapes load unchanged.
@@ -581,22 +580,9 @@ async function startTape(c) {
   else toast('A blank tape. Add your first instrument.');
   return p;
 }
-// [Slowreel upgrade] Worlds: a complete sound world opened as a new tape (the current tape is saved first, exactly
-// like a starter). The world's mix is hand-made and every track is mixManual, so it is NOT run through newTapeMix.
-async function startWorld(c) {
-  const w = typeof c === 'string' ? worldById(c) : c;
-  if (!w) return null;
-  await S.saver?.flush();
-  const base = { instruments: S.engine.instruments, buses: S.engine.demo.buses, colors: TRACK_COLORS, uid };
-  const p = worldProject(w, base);
-  try { await S.store?.save(p); } catch (e) { console.warn('[slowreel] world save', e); }
-  closeWorlds(); await openProject(p, { fresh: true });
-  await showGuide();
-  toast(`${w.title}: ${p.bpm} BPM, ${p.key} ${w.scaleName}. Play the keys - or open the River and let it compose with you.`);
-  return p;
-}
-$('b-worlds').onclick = () => openWorlds({ onPick: w => startWorld(w) });
-$('b-river').onclick = () => openRiver();
+// [Soul Studio] the Worlds and Endless River entry points are gone. Opening Slowreel is opening a tape -
+// his last one, or a fresh one from New (blank, or a style starter with empty tracks). He builds from the
+// instrument library; nothing composes for him.
 
 // The style guide (a starter's tips + the flow tips), shown in the recipes tips panel; a recipe tape shows its own tips.
 async function showGuide() {
@@ -604,7 +590,7 @@ async function showGuide() {
     const m = await recipesPanel(), p = S.project;
     if (p.recipe && !p.starter && m.openTips(p.recipe, { onReopen: () => showRecipes({ selected: p.recipe }) })) return;
     const sc = id => scaleGroups().flatMap(g => g.scales).find(s => s.id === id)?.name || id;
-    if (p.world) { m.openTips(worldGuideFor(p, sc), { label: 'World guide' }); return; }   // [Slowreel upgrade]
+    if (p.world) { m.openTips(worldGuideFor(p, sc), { label: 'World guide' }); return; }   // [Soul Studio] legacy world tapes keep their guide
     m.openTips(guideFor(p, sc), { label: p.starter ? 'Style guide' : 'Flow guide' });
   } catch (e) { console.error('[slowreel] guide', e); toast('The guide could not open.'); }
 }
@@ -877,9 +863,6 @@ function fillSettings() {
     h('p', { class: 'pm-note', id: 'set-speed', text: speed }), ui3d.settingsRow());
 }
 
-// [Slowreel upgrade] the River loads its world through the same door as the Worlds key
-initRiver({ loadWorld: id => startWorld(id), toast });
-
 // ---------------------------------------------------------------- test hook (BRIEF "Test contract")
 window.__studio = {
   play() { play(0); return true; },
@@ -924,10 +907,11 @@ window.__studio = {
   },
   // load a recipe by id through the same path as the Recipes panel (tests)
   async loadRecipe(id) { const m = await import('../recipes/recipes.js?v=11'); const r = m.recipeById?.(id) || m.RECIPES.find(x => x.id === id); if (!r) return null; const p = await loadRecipeProject(m.recipeProject ? m.recipeProject(r) : clone(r.project), r); return { id: p.id, name: p.name, tracks: p.tracks.length }; },
-  // [Slowreel upgrade] Worlds + Endless River (tests)
-  worlds: { list: () => WORLDS.map(w => ({ id: w.id, title: w.title, bpm: w.bpm, key: w.key, scale: w.scale, tracks: w.tracks.map(t => `${t.inst}/${t.preset}`) })),
-    load: id => startWorld(id).then(p => p && { id: p.id, name: p.name, world: p.world, tracks: p.tracks.length, bpm: p.bpm, key: p.key, scale: p.scale }) },
-  river: { start: (w, m) => startRiver(w, m), stop: () => stopRiver(), capture: () => captureRiver(), info: () => riverInfo() },
+  // [Soul Studio] the instrument library, by family (tests + the pickers' source of truth), and a project
+  // loader so a saved tape (e.g. a legacy world tape) can be opened exactly as the app opens it.
+  library: { groups: () => instGroups().map(g => ({ family: g.label, instruments: g.items.map(d => ({ id: d.id, name: d.name, presets: d.presets.map(p => p.id) })) })),
+    count: () => (S.engine?.instruments || []).length },
+  loadProject: async p => { await openProject(clone(p), { fresh: true }); return { id: S.project.id, name: S.project.name, world: S.project.world || null, tracks: S.project.tracks.length }; },
   project: () => JSON.parse(JSON.stringify(S.project)),
 };
 

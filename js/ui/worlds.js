@@ -1,28 +1,24 @@
-// worlds.js - [Slowreel upgrade] Worlds: one-click COMPLETE sound worlds, and the data the Endless River composes from.
-// A style starter (starters.js) sets a tape up empty and lets Nico play every note. A World goes further: it is a whole
-// sound - instruments and presets chosen together, per-track effect chains, both buses voiced for the place, the mix
-// already done (every track is mixManual, so Auto mix leaves a World's mix exactly as it was made), a held bed where a
-// texture needs one, and a guide. Loading a World leaves Nico one click from making music: press play on the keys, or
-// open the River and let it compose in the world with him.
-//
-//   WORLDS / worldById(id)             the fourteen worlds
-//   worldProject(world, base)          a ready-to-open project (base = { instruments, buses, colors, uid })
-//   openWorlds({ onPick })             the chooser dialog; onPick(world)
+// worlds.js - [Soul Studio] THE WORLDS, AS DATA ONLY.
+// The Worlds flow is gone from the studio: no picker, no one-click scenes, no Endless River composing for him.
+// What remains in this file is the fourteen worlds' DATA, kept readable for one reason - backward compatibility.
+// Saved tapes made from a world still carry their world id, and the app reads it here to tint the deck with the
+// world's colour and to open the world's guide from the Guide key (worldGuideFor). The sounds the worlds were
+// built from no longer live here at all: they are ordinary instruments in the library now (sound/instruments.js,
+// LIBRARY_FAMILIES - Abyss Pad in Pads & Air, Glass Keys in Bells & Glass, and so on), so a world tape's tracks
+// load and play exactly as they always did.
+//   WORLDS / worldById(id)             the fourteen worlds (data)
 //   worldGuideFor(project, scaleName)  a recipe-shaped guide for recipes-panel openTips
-//   riverRoles(project)                [{trackId, role}] for the River, from the project's world
-import { h, icon } from './controls.js?v=11';
-import { scaleById, keyIndex } from './theory.js?v=11';   // [Access fix] starter clips use the River's own scale math
 
+// the data constructors the world definitions below are written with (kept verbatim, so the data is unchanged)
 const fx = (id, params) => ({ id, params, bypass: false });
 const room = (type, o = {}) => ({ type, mix: 1, size: 1.4, tone: 0.45, preDelay: 0.03, shimmer: 0, ...o });
 const echoBus = (o = {}) => ({ beats: 0.75, feedback: 0.6, tone: 0.4, wow: 0.4, drive: 0.2, spread: 0.7, mix: 1, ...o });
-// melt(m): tonight's melt engine expressed as this app's cassette fx - age/wow/flutter scale with m (0..1).
+// melt(m): the melt engine expressed as this app's cassette fx - age/wow/flutter scale with m (0..1).
 const melt = m => fx('tape', { drive: 0.22, age: m, wow: 0.2 + m * 0.5, flutter: m * 0.4, hiss: 0.04 });
 
-// ---------------------------------------------------------------- the worlds (12 ported Dec 4 + 2 Claude-era originals)
 // Track spec: { name, inst, preset, params?, vol, pan?, space, echo?, fx?, bed? (one held midi note), river? (role) }
-// River roles: 'bed' | 'bass' | 'pad' | 'melody' | 'sparkle' (see river.js). riverCfg: chords = scale-degree roots,
-// chordBeats = how long a chord breathes, reg = octave of each role's home note, density = how busy the melody is.
+// (the river roles are part of the saved data's history; nothing composes from them any more)
+
 export const WORLDS = [
 {
     id: 'first-light', title: 'First Light', sub: 'neoclassical dawn', accent: '#E8C87E',
@@ -326,123 +322,15 @@ export const WORLDS = [
     ],
   },
 ];
+
 export const worldById = id => WORLDS.find(w => w.id === id) || null;
 
-// ---------------------------------------------------------------- project
-const base0 = () => ({ schema: 'nfx-studio/1', beatsPerBar: 4, createdAt: Date.now(), updatedAt: Date.now() });
-const newId = () => 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const ALL_MANUAL = () => ({ volumeDb: true, pan: true, space: true, echo: true, lowcut: true, room: true });
-
-// [Access fix] A World's pitched tracks used to arrive empty: their parts exist only as River roles, so with the
-// River off the tape was silent until Nico drew notes himself. Each pitched River-role track now also gets one
-// small starter clip - the world's first two chords, voiced exactly the way the River voices them (same scale
-// math as river.js scaleDeg, same registers and chord tones from the world's own riverCfg). It is an ordinary
-// clip: he can play it, move it, edit it or delete it. The River never reads or writes clips (it plays live
-// through engine.noteOn), so its behaviour is unchanged; if the River is started while the transport also plays,
-// the starter simply sounds under the River's opening chords, in the same key, and ends after two chords.
-const STARTER_ROLES = new Set(['pad', 'melody', 'bass', 'sparkle']);
-const degMidi = (w, deg, octave) => {
-  const steps = scaleById(w.scale).steps, len = steps.length, pc = keyIndex(w.key);
-  const d = ((deg % len) + len) % len, oct = Math.floor(deg / len);
-  return Math.min(108, Math.max(24, 12 * (octave + 1) + pc + 12 * oct + steps[d]));
-};
-function starterClip(w, o, uid) {
-  const cfg = w.riverCfg; if (!cfg?.chords?.length) return null;
-  const cb = cfg.chordBeats || 8, reg = cfg.reg || {};
-  const nChords = Math.min(2, cfg.chords.length);
-  const span = Math.max(4, Math.ceil((nChords * cb) / 4) * 4);   // whole bars covering the first chords
-  const scaleLen = scaleById(w.scale).steps.length;
-  const notes = [];
-  for (let ci = 0; ci < nChords; ci++) {
-    const root = cfg.chords[ci], s0 = ci * cb;
-    if (o.river === 'pad') for (const d of [root, root + 2, root + 4]) notes.push({ p: degMidi(w, d, reg.pad ?? 3), s: s0, d: cb - 0.4, v: 0.5 });
-    else if (o.river === 'bass') notes.push({ p: degMidi(w, root, reg.bass ?? 2), s: s0, d: cb * 0.9, v: 0.55 });
-    else if (o.river === 'melody') notes.push({ p: degMidi(w, root + 4, reg.melody ?? 4), s: s0 + cb * 0.25, d: cb * 0.5, v: 0.55 });
-    else if (o.river === 'sparkle') notes.push({ p: degMidi(w, scaleLen + root, reg.sparkle ?? 5), s: s0 + cb * 0.5, d: 1.5, v: 0.45 });
-  }
-  return notes.length ? { id: uid('c'), name: `Starter · ${o.name}`, startBeat: 0, lengthBeats: span, notes } : null;
-}
-
-export function worldProject(w, { instruments, buses, colors, uid }) {
-  const B = 4, len = w.bars * B;
-  const tracks = w.tracks.map((o, i) => {
-    const def = instruments.find(d => d.id === o.inst) || instruments[0];
-    const preset = def.presets.some(p => p.id === o.preset) ? o.preset : def.presets[0]?.id || '';
-    const t = { id: uid('t'), name: o.name, color: colors[i % colors.length], kind: 'instrument', instrument: { id: def.id, preset, params: { ...(o.params || {}) } },
-      volumeDb: o.vol ?? -8, pan: o.pan ?? 0, mute: false, solo: false, sends: { space: o.space ?? 0.4, echo: o.echo ?? 0 }, fx: JSON.parse(JSON.stringify(o.fx || [])),
-      mixManual: ALL_MANUAL(), clips: [] };
-    if (o.river) t.river = o.river;   // the Endless River's role for this track (view/composition data, ignored by the engine)
-    // a texture / cloud only sounds while a note is held: one long held note under the whole tape (a bed, not music)
-    if (o.bed) t.clips.push({ id: uid('c'), name: o.name, startBeat: 0, lengthBeats: len, notes: [{ p: o.bed, s: 0, d: len - 0.5, v: 0.5 }] });
-    // [Access fix] pitched River-role tracks (not beds) get a starter clip so they sound on Play without the River
-    else if (o.river && STARTER_ROLES.has(o.river)) { const sc = starterClip(w, o, uid); if (sc) t.clips.push(sc); }
-    return t;
-  });
-  const b = JSON.parse(JSON.stringify(buses));
-  b.space = { ...(b.space || {}), returnDb: w.spaceDb ?? 0, manual: true, fx: [JSON.parse(JSON.stringify(w.spaceFx))] };
-  if (w.echoFx) b.echo = { ...(b.echo || {}), returnDb: w.echoDb ?? 0, fx: [JSON.parse(JSON.stringify(w.echoFx))] };
-  return { ...base0(), id: newId(), name: `${w.title} tape`, world: w.id, autoMix: { on: false }, bpm: w.bpm, key: w.key, scale: w.scale, lengthBars: w.bars,
-    loop: { on: false, startBeat: 0, endBeat: 4 * B }, tracks, buses: b, master: { volumeDb: -2, atmosphere: w.atmosphere ?? 0.5, fx: [] } };
-}
-
-/** The guide for a world tape, shaped like a recipe for recipes-panel openTips. */
+/** The guide for a world tape, shaped like a recipe for recipes-panel openTips. Kept so a tape Nicolas made
+ *  from a world still opens its own guide in the renovated studio. */
 export function worldGuideFor(p, scaleName = s => s) {
   const w = worldById(p?.world); if (!w) return null;
   return { id: 'guide-world-' + w.id, title: `${w.title} · world guide`, region: 'worlds', bpm: p.bpm, key: p.key, scale: p.scale,
     scaleName: p.key === w.key && p.scale === w.scale ? w.scaleName : scaleName(p.scale),
     project: { lengthBars: p.lengthBars, beatsPerBar: p.beatsPerBar || 4 },
     steps: [...w.tips, 'Every track in a world is mixed by hand and marked manual, so Auto mix leaves it alone. Turn any knob and it stays yours.'] };
-}
-
-/** [{trackId, role}] the River can compose on, from a world project's tracks. */
-export function riverRoles(p) {
-  const w = worldById(p?.world); if (!w) return [];
-  return (p.tracks || []).filter(t => t.river && t.kind === 'instrument').map(t => ({ trackId: t.id, role: t.river, name: t.name }));
-}
-export const riverCfgFor = p => worldById(p?.world)?.riverCfg || null;
-
-// ---------------------------------------------------------------- the chooser
-let open = null;
-export const isWorldsOpen = () => !!open;
-export function closeWorlds() { open?.close(); }
-
-export function openWorlds({ onPick }) {
-  closeWorlds();
-  const last = document.activeElement;
-  let busy = false;
-  const pick = async (w, btn) => {
-    if (busy) return; busy = true; btn.setAttribute('aria-busy', 'true');
-    try { await onPick(w); close(false); } catch (e) { console.warn('[slowreel] world', e); busy = false; btn.removeAttribute('aria-busy'); }
-  };
-  const cards = WORLDS.map(w => h('button', { class: 'key st-card wd-card', id: `wd-${w.id}`, style: { '--rc': w.accent }, onclick: e => pick(w, e.currentTarget) },
-    h('span', { class: 'st-strip' }),
-    h('span', { class: 'st-name' }, h('strong', { text: w.title }), h('span', { class: 'st-sub', text: w.sub })),
-    h('span', { class: 'st-line', text: w.line }),
-    h('span', { class: 'glass st-meta mono', text: `${w.bpm} BPM · ${w.key} ${w.scaleName}` }),
-    h('span', { class: 'st-tracks', text: w.tracks.map(t => t.name).join(' · ') })));
-  const closeBtn = h('button', { class: 'key sm sq', id: 'wd-close', 'aria-label': 'Close' }, icon('close'));
-  const dialog = h('div', { class: 'dialog st-dialog wd-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'wd-title' },
-    h('header', {}, h('h2', { id: 'wd-title', text: 'Worlds' }), closeBtn),
-    h('div', { class: 'dbody' },
-      h('div', { class: 'st-head' }, h('span', { class: 'label', text: 'A whole sound, one click' }),
-        h('p', { text: 'Each world is set up and mixed for you: instruments, effects, the room, the key. It opens as a new tape (the one you are on is saved first). Play it on your keys - or open the River and let it compose in the world with you.' })),
-      h('div', { class: 'st-grid' }, cards)),
-    h('footer', {}, h('button', { class: 'key', id: 'wd-cancel', text: 'Cancel', onclick: () => close() })));
-  const scrim = h('div', { class: 'scrim wd-scrim' }, dialog);
-  closeBtn.onclick = () => close();
-  scrim.addEventListener('pointerdown', e => { if (e.target === scrim && !busy) close(); });
-  scrim.addEventListener('keydown', e => {
-    e.stopPropagation();
-    if (e.key === 'Escape' && !busy) { e.preventDefault(); close(); return; }
-    if (e.key === 'Tab') {
-      const f = [...dialog.querySelectorAll('button:not([disabled])')]; const a = f[0], z = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
-    }
-  });
-  scrim.addEventListener('keyup', e => e.stopPropagation());
-  function close(restore = true) { if (!scrim.isConnected) return; scrim.remove(); open = null; if (restore) last?.focus?.(); }
-  document.body.append(scrim);
-  open = { close };
-  cards[0]?.focus();
-  return { close, element: scrim };
 }

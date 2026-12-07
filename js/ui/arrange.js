@@ -234,14 +234,19 @@ export function addTrack(kind, opts = {}) {
     t = { id, name: opts.name || 'Song', color, kind: 'song', instrument: { id: 'song', preset: '', params: {} }, volumeDb: -6, pan: 0, mute: false, solo: false, sends: { space: 0.3, echo: 0 }, fx: [], clips: [] };
   } else {
     const def = instDef(opts.instrument) || S.engine.instruments[0];
-    t = { id, name: opts.name || def.name, color, kind: 'instrument', instrument: { id: def.id, preset: opts.preset || def.presets[0]?.id || '', params: opts.params || {} }, volumeDb: -6, pan: 0, mute: false, solo: false, sends: { space: 0.45, echo: 0.12 }, fx: [], clips: [] };
+    // [Soul Studio] a Soul-family instrument arrives already in a room: generous Space (and a breath of Echo) by
+    // default, so a single soft note blooms instead of landing dry. The sends are marked manual, in Auto mix's
+    // own language, so a re-mix leaves the room he was given; everything else (level, pan) still auto-mixes.
+    const soul = def.region === 'Soul';
+    t = { id, name: opts.name || def.name, color, kind: 'instrument', instrument: { id: def.id, preset: opts.preset || def.presets[0]?.id || '', params: opts.params || {} }, volumeDb: -6, pan: 0, mute: false, solo: false, sends: soul ? { space: 0.62, echo: 0.2 } : { space: 0.45, echo: 0.12 }, fx: [], clips: [] };
+    if (soul) t.mixManual = { space: true, echo: true };
   }
   edit(p => { p.tracks.push(t); }, { type: 'all' });
   S.sel.trackId = id; S.sel.clipId = null; emit('select');
   requestAnimationFrame(() => { scroller.scrollTop = scroller.scrollHeight; });
   return t;
 }
-// "+ Instrument": a picker grouped by region (Slowreel, Korean, Chinese, Japanese)
+// "+ Instrument": a picker grouped by family (Soul first, then keys, pads, bells, strings, low, textures, ...)
 let instPop = null;
 function closeInstPicker() {
   if (!instPop) return; const { el, btn, off } = instPop; instPop = null;
