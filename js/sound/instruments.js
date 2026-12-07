@@ -88,14 +88,18 @@ const felt = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), ks = keyScale(midi), a = vel2amp(vel);
+    // [Soul Tuning] per-note life from the engine (env.hum): this note's own detune, hammer brightness and
+    // attack weight - repeated notes stop being photocopies.
+    const hum = env.hum || null; v.humUsed = !!hum;
+    const hd = hum ? hum.detune : 0, cMul = hum ? hum.cutoffMul : 1;
     const w = wave(ctx, 'piano', [1, 0.55, 0.3, 0.18, 0.1, 0.07, 0.045, 0.03, 0.02, 0.012]);
-    const A = v.osc(w, f, t), B = v.osc(w, f, t); B.detune.value = 2 + p.detune * 5;
+    const A = v.osc(w, f, t), B = v.osc(w, f, t); A.detune.value = hd; B.detune.value = 2 + p.detune * 5 + hd;
     // filter: hammer brightness that settles into felt darkness (created at its first value: k-rate reads the block start)
-    const top = clamp(f * (1.8 + (1 - p.felt) * 9 * (0.4 + vel)), 300, 9000), rest = clamp(f * (1.1 + (1 - p.felt) * 2.2), 200, 5000);
+    const top = clamp(f * (1.8 + (1 - p.felt) * 9 * (0.4 + vel)), 300, 9000) * cMul, rest = clamp(f * (1.1 + (1 - p.felt) * 2.2), 200, 5000) * cMul;
     const lp = v.filter('lowpass', top, 0.6), amp = v.gain(0); v.amps.push(amp.gain);
     const mixB = v.gain(0.45); A.connect(lp); B.connect(mixB); mixB.connect(lp); lp.connect(amp); amp.connect(v.out);
     lp.frequency.setValueAtTime(top, t); lp.frequency.setTargetAtTime(rest, t + 0.01, 0.12 + p.felt * 0.25);
-    const pk = a * 0.32 * p.level, at = 0.003 + p.felt * 0.008, sus = (0.7 + p.sustain * 6) * ks;
+    const pk = a * 0.32 * p.level, at = (0.003 + p.felt * 0.008) * (hum ? hum.atkMul : 1), sus = (0.7 + p.sustain * 6) * ks;
     amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(pk, t + at);
     amp.gain.setTargetAtTime(pk * 0.55, t + at, 0.09); amp.gain.setTargetAtTime(0, t + at + 0.25, sus / 2.2);
     // toy tines: bright, slightly inharmonic partials that die fast

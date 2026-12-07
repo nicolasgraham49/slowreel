@@ -63,17 +63,21 @@ const snowpiano = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel), ks = keyScale(midi);
+    // [Soul Tuning] per-note life from the engine (env.hum): this note's own detune, blanket opening, attack
+    // weight and resonator luck - so the same note played twice is two performances, not one photocopy.
+    const hum = env.hum || null; v.humUsed = !!hum;
+    const hd = hum ? hum.detune : 0, hNext = hum ? hum.next : () => 0.5;
     // the blanket: a lowpass roof that starts low and settles lower - harder playing lifts it a little, never off
-    const roof = clamp(f * (1.5 + (1 - p.felt) * 3.2) * (0.55 + vel * 0.6), 320, 4200);
+    const roof = clamp(f * (1.5 + (1 - p.felt) * 3.2) * (0.55 + vel * 0.6), 320, 4200) * (hum ? hum.cutoffMul : 1);
     const lp = v.filter('lowpass', roof, 0.5);
     const body = v.filter('peaking', 320, 0.9); body.gain.value = p.warmth * 5;   // the wooden body under the note
     const amp = v.gain(0); v.amps.push(amp.gain);
     lp.connect(body); body.connect(amp); amp.connect(v.out);
     // the string itself: a dark piano partial stack, two layers a breath apart (an old piano, loved)
     const w = wave(ctx, 'piano', [1, 0.5, 0.26, 0.15, 0.08, 0.05, 0.03, 0.018]);
-    const A = v.osc(w, f, t), B = v.osc(w, f, t); B.detune.value = 3.5;
+    const A = v.osc(w, f, t), B = v.osc(w, f, t); A.detune.value = hd; B.detune.value = 3.5 + hd;
     const gB = v.gain(0.4); A.connect(lp); B.connect(gB); gB.connect(lp);
-    const sub = v.osc('sine', f * 0.5, t), gS = v.gain(p.warmth * 0.22); sub.connect(gS); gS.connect(lp);   // weight below low notes
+    const sub = v.osc('sine', f * 0.5, t); sub.detune.value = hd; const gS = v.gain(p.warmth * 0.22); sub.connect(gS); gS.connect(lp);   // weight below low notes
     // the felt hammer: a soft thump you feel more than hear, gone before the note blooms
     const n = v.noise('white', t), bp = v.filter('bandpass', clamp(f * 1.2, 200, 1400), 1.2), hg = v.gain(0);
     n.connect(bp); bp.connect(hg); hg.connect(v.out);
@@ -85,15 +89,16 @@ const snowpiano = {
       const res = [[2, 0.16], [3.01, 0.09], [1.5, 0.11]];
       for (const [r, lv] of res) {
         if (f * r > 12000) continue;
-        const o = v.osc('sine', f * r, t), g = v.gain(0); o.connect(g); g.connect(amp);
-        const peak = p.bloom * lv * (0.5 + vel * 0.5);
-        g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(peak, t + 0.28, 0.55 + p.bloom * 0.5);
+        const o = v.osc('sine', f * r, t); o.detune.value = hd; const g = v.gain(0); o.connect(g); g.connect(amp);
+        // [Soul Tuning] each string answers a little differently every time: excitation +/-25%, swell +/-15%
+        const peak = p.bloom * lv * (0.5 + vel * 0.5) * (0.75 + hNext() * 0.5);
+        g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(peak, t + 0.28, (0.55 + p.bloom * 0.5) * (0.85 + hNext() * 0.3));
         g.gain.setTargetAtTime(0, t + 1.4, (1.6 + p.sustain * 3.4) * ks / 2.4);
         v.amps.push(g.gain);
       }
     }
     // envelope: a slow, soft attack (the felt), a long settle, then the long snowfall decay
-    const atk = 0.008 + p.felt * 0.03, pk = a * 0.3 * p.level, dec = (1.1 + p.sustain * 6.5) * ks;
+    const atk = (0.008 + p.felt * 0.03) * (hum ? hum.atkMul : 1), pk = a * 0.3 * p.level, dec = (1.1 + p.sustain * 6.5) * ks;
     amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(pk, t + atk);
     amp.gain.setTargetAtTime(pk * 0.62, t + atk, 0.14);
     amp.gain.setTargetAtTime(0, t + atk + 0.3, dec / 2.3);

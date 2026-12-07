@@ -118,7 +118,7 @@ export const DEMO = {
     space: { returnDb: 0, fx: [{ id: 'shimmer', params: { type: 'cathedral', mix: 1, size: 1.1, tone: 0.5, preDelay: 0.04, shimmer: 0.28 }, bypass: false }] },
     echo: { returnDb: -2, fx: [{ id: 'echo', params: { beats: 0.75, feedback: 0.6, tone: 0.35, wow: 0.45, drive: 0.35, spread: 0.8, mix: 1 }, bypass: false }] },
   },
-  master: { volumeDb: 0, atmosphere: 0.5, fx: [] },
+  master: { volumeDb: -3, atmosphere: 0.5, fx: [] },   // [Soul Tuning] default VOLUME -3 (the demo is the app's front door)
   createdAt: 0, updatedAt: 0,
 };
 // the song clip track

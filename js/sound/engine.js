@@ -2,7 +2,7 @@
 //   import { createEngine } from './js/sound/engine.js';
 //   const engine = await createEngine({ context: new AudioContext() });
 //   await engine.load(engine.demo); engine.play(0);
-import { clamp, dbToGain, gainToDb, num, safetyCurve, disconnectAll } from './util.js?v=11';
+import { clamp, dbToGain, gainToDb, num, rng, safetyCurve, disconnectAll } from './util.js?v=11';
 import { INSTRUMENTS, INSTRUMENT_MAP, resolveParams } from './instruments.js?v=11';
 import { EFFECTS, createEffect, resolveFx, createFeedbackTail } from './effects.js?v=11';
 import { SONGS, loadSong, songBuffer, songsInProject } from './songs.js?v=11';
@@ -54,6 +54,11 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
 
   // ------------------------------------------------------------ master + buses
   const sum = ctx.createGain();
+  // [Soul Tuning] fixed staging trim: the voices run hot (a single vel-0.8 Snow Piano note peaked at -8.7 dBFS,
+  // a 3-track stack at -2.8 dBFS, hard against the limiter). -4 dB here, plus the lower default VOLUME on new
+  // tapes, puts normal playing in the -12..-9 dBFS pocket with the limiter as a true safety net, not a ceiling
+  // he plays against. Constant, not a control: calm by construction.
+  const staging = ctx.createGain(); staging.gain.value = dbToGain(-4);
   const masterFxIn = ctx.createGain(), masterFxOut = ctx.createGain();
   const masterTape = createEffect(ctx, 'tape', { drive: 0.12, age: 0.12, wow: 0.12, flutter: 0.08, hiss: 0.12 }, env);
   const masterVol = ctx.createGain();
@@ -65,9 +70,9 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
   const safety = ctx.createWaveShaper(); safety.curve = safetyCurve(ctx, 0.886, 0.78); safety.oversample = 'none';
   const output = ctx.createGain();
   const analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.8;
-  sum.connect(masterFxIn); masterFxOut.connect(masterTape.input); masterTape.output.connect(masterVol);
+  sum.connect(staging); staging.connect(masterFxIn); masterFxOut.connect(masterTape.input); masterTape.output.connect(masterVol);
   masterVol.connect(limiter); limiter.connect(unmakeup); unmakeup.connect(safety); safety.connect(output); output.connect(analyser); output.connect(ctx.destination);
-  stats.nodes += 10;
+  stats.nodes += 11;
 
   const makeBus = (name) => {
     const bus = { name, input: ctx.createGain(), chainOut: ctx.createGain(), ret: ctx.createGain(), fx: [], sig: '' };
@@ -174,7 +179,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
     project.buses = project.buses || {};
     project.buses.space = project.buses.space || { fx: DEFAULT_SPACE_FX() };
     project.buses.echo = project.buses.echo || { fx: DEFAULT_ECHO_FX() };
-    project.master = project.master || { volumeDb: 0, atmosphere: 0.5, fx: [] };
+    project.master = project.master || { volumeDb: -3, atmosphere: 0.5, fx: [] };   // [Soul Tuning] default VOLUME -3
     syncLightRoom();
     for (const [bus, spec] of [[space, project.buses.space], [echo, project.buses.echo]]) {
       const sig = sigOf(spec.fx);
@@ -187,13 +192,23 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
     applyMaster();
     syncSpaceExtras();   // [Pro upgrade 3] hold state lives on the bus spec, beside returnDb
   }
+  // [Soul Tuning] Atmosphere is automatic now - there is no knob. A low, fixed tape character that rises a
+  // little only when he actually adds texture content (rain, crackle, canopy, song cloud): the room follows
+  // what is on the tape, not a control he has to manage. A stored master.atmosphere from an older tape is
+  // ignored by the engine (kept in the file, harmless); bus returns are exactly their stored returnDb.
+  const ATMOS_BASE = 0.34, ATMOS_PER_TEXTURE = 0.08, ATMOS_CAP = 0.5;
+  const TEXTURE_IDS = new Set(['texture', 'canopy', 'songcloud']);
+  function autoAtmosphere() {
+    let n = 0;
+    for (const s of project?.tracks || []) if (TEXTURE_IDS.has(s.instrument?.id)) n++;
+    return clamp(ATMOS_BASE + Math.min(2, n) * ATMOS_PER_TEXTURE, ATMOS_BASE, ATMOS_CAP);
+  }
   function applyMaster(t = ctx.currentTime) {
-    const m = project.master, atm = clamp(num(m.atmosphere, 0.5), 0, 1);
+    const m = project.master, atm = autoAtmosphere();
     masterVol.gain.setTargetAtTime(dbToGain(num(m.volumeDb, 0)), t, 0.03);
-    // Atmosphere: more room, more echo bloom, a little more tape. 0.5 = neutral.
     const spaceDb = num(project.buses.space.returnDb, 0), echoDb = num(project.buses.echo.returnDb, 0);
-    space.ret.gain.setTargetAtTime(dbToGain(spaceDb + (atm - 0.5) * 14), t, 0.05);
-    echo.ret.gain.setTargetAtTime(dbToGain(echoDb + (atm - 0.5) * 8), t, 0.05);
+    space.ret.gain.setTargetAtTime(dbToGain(spaceDb), t, 0.05);
+    echo.ret.gain.setTargetAtTime(dbToGain(echoDb), t, 0.05);
     masterTape.set('hiss', 0.06 + atm * 0.16); masterTape.set('age', 0.08 + atm * 0.14); masterTape.set('wow', 0.06 + atm * 0.14);
   }
 
@@ -276,6 +291,31 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
   }
 
   // ------------------------------------------------------------ voices
+  // [Soul Tuning] Per-note life. Diagnosis (Phase 1, measured): the voices were pure deterministic functions
+  // of (params, midi, velocity) - fixed detune constants, fixed envelopes, seeded RNGs replaying the same
+  // sequence - so every repeated note was the same performance (cross-render diff -114 dB, i.e. bit-identical;
+  // Felt Piano repeats hit the same peak to 0.01 dB). Now every note start draws a small, centred bundle of
+  // variation from an ever-advancing RNG (never reset, so loop passes differ too): velocity +/-10% (a note
+  // deliberately set hard, vel >= 0.95, is left exactly as he set it), detune +/-(3..6) cents applied to the
+  // voice's oscillators, and - for the hero voices that read env.hum (Snow Piano, Felt Piano) - filter-cutoff
+  // and attack micro-variation and per-resonator excitation. Small and centred: alive, never out of tune.
+  const humRng = rng((Date.now() ^ 0x51ab3) >>> 0);
+  function humanize(vel) {
+    const r = humRng;
+    const hard = vel >= 0.95;
+    return {
+      vel: hard ? vel : clamp(vel * (0.9 + r() * 0.2), 0.01, 1),
+      detune: (r() < 0.5 ? -1 : 1) * (3 + r() * 3),
+      cutoffMul: 0.94 + r() * 0.12,
+      atkMul: 0.9 + r() * 0.2,
+      next: r,
+    };
+  }
+  function applyDetune(v, cents) {
+    for (const s of v.srcs || []) {
+      try { if (s && s.detune && typeof s.detune.value === 'number') s.detune.value += cents; } catch (e) { /* not a pitched source */ }
+    }
+  }
   function startVoice(tr, midi, vel, t) {
     if (!tr.def) return null;
     // polyphony: per-track cap, then global cap (oldest goes first, with a short fade)
@@ -284,7 +324,13 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
     while (mine.length >= voiceCap(tr.def)) mine.shift().kill(t);
     const sounding = allVoices.filter(v => v.endTime > t && !v.dead);
     for (let i = 0; sounding.length - i >= globalCap(); i++) sounding[i].kill(t);
-    const v = tr.def.voice(ctx, env, tr.params, midi, clamp(num(vel, 0.8), 0, 1), Math.max(t, ctx.currentTime));
+    const hum = humanize(clamp(num(vel, 0.8), 0, 1));
+    env.hum = hum;   // hero voices (soul.js, felt) read their micro-variation from here during construction
+    let v = null;
+    try { v = tr.def.voice(ctx, env, tr.params, midi, hum.vel, Math.max(t, ctx.currentTime)); }
+    finally { env.hum = null; }
+    if (!v) return null;
+    if (!v.humUsed) applyDetune(v, hum.detune);   // voices that applied env.hum themselves skip the generic walk
     v.track = tr; v.midi = midi;
     v.out.connect(tr.input);
     tr.voices.push(v); allVoices.push(v);
@@ -485,7 +531,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
       const now = Date.now();
       return { schema: 'nfx-studio/1', id: 'p' + now.toString(36), name, bpm: 70, beatsPerBar: 4, key: 'C', scale: 'major', lengthBars: 16,
         loop: { on: false, startBeat: 0, endBeat: 16 }, tracks: [], buses: { space: { fx: DEFAULT_SPACE_FX() }, echo: { fx: DEFAULT_ECHO_FX() } },
-        master: { volumeDb: 0, atmosphere: 0.5, fx: [] }, createdAt: now, updatedAt: now };
+        master: { volumeDb: -3, atmosphere: 0.5, fx: [] }, createdAt: now, updatedAt: now };   // [Soul Tuning] default VOLUME -3
     },
     newTrack({ kind = 'instrument', instrument = 'felt', preset, name, color } = {}) {
       const def = INSTRUMENT_MAP[instrument] || INSTRUMENT_MAP.felt;
@@ -715,7 +761,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
       for (const id of [...tracks.keys()]) removeTrack(id);
       for (const f of [...space.fx, ...echo.fx, ...masterFx, masterTape, lightRoom]) f && f.dispose();
       freezeNet.dispose();   // [Pro upgrade 3]
-      disconnectAll(sum, masterFxIn, masterFxOut, masterVol, limiter, unmakeup, safety, output, analyser, space.input, space.chainOut, space.ret, echo.input, echo.chainOut, echo.ret, echoToSpace,
+      disconnectAll(sum, staging, masterFxIn, masterFxOut, masterVol, limiter, unmakeup, safety, output, analyser, space.input, space.chainOut, space.ret, echo.input, echo.chainOut, echo.ret, echoToSpace,
         freezeSend, freezeOut, duckGain, keyBus, keyAnalyser);   // [Pro upgrade 3+4]
       project = null;
     },
