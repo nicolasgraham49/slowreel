@@ -49,7 +49,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
     light: !!light,                 // Light mode (weaker PCs): see setLight()
     lightRoomInput: null,           // the shared short room every reverb sends to in Light mode
     grainsNow: () => stats.grains,
-    grainCap: () => (env.light ? GRAIN_CAP / 2 : GRAIN_CAP),
+    grainCap: () => (env.light ? GRAIN_CAP / 4 : GRAIN_CAP),   // [Fast] grains are CPU hogs on A32
     voiceEnded(v) { const i = allVoices.indexOf(v); if (i >= 0) allVoices.splice(i, 1); stats.voices = allVoices.length; stats.nodes -= v.nodes.length; },
     grainStarted(g) {
       stats.grains++; stats.gs = (stats.gs || 0) + 1; stats.nodes += 2; bump();
@@ -89,7 +89,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
   const unmakeup = ctx.createGain(); unmakeup.gain.value = Math.pow(10, -0.76 / 20);
   const safety = ctx.createWaveShaper(); safety.curve = safetyCurve(ctx, 0.886, 0.8); safety.oversample = 'none';
   const output = ctx.createGain();
-  const analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.8;
+  const analyser = ctx.createAnalyser(); analyser.fftSize = light ? 512 : 2048; analyser.smoothingTimeConstant = 0.8;   // [Fast]
   sum.connect(staging); staging.connect(masterFxIn); masterFxOut.connect(masterTape.input); masterTape.output.connect(masterVol);
   masterVol.connect(masterHp); masterHp.connect(masterMud); masterMud.connect(masterAir); masterAir.connect(glue);
   glue.connect(glueMakeup); glueMakeup.connect(limiter); limiter.connect(unmakeup); unmakeup.connect(safety);
@@ -162,8 +162,8 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
       lightRoom.output.connect(freezeSend);   // [Pro upgrade 3] the freeze loop hears the shared room too
     } else for (const k of ['type', 'size', 'tone', 'preDelay']) if (lightRoom.params[k] !== spec[k]) lightRoom.set(k, spec[k]);
   }
-  const voiceCap = def => (env.light ? Math.max(2, Math.ceil(def.maxVoices / 2)) : def.maxVoices);
-  const globalCap = () => (env.light ? GLOBAL_VOICE_CAP / 2 : GLOBAL_VOICE_CAP);
+  const voiceCap = def => (env.light ? Math.max(2, Math.ceil(def.maxVoices / 3)) : def.maxVoices);   // [Fast]
+  const globalCap = () => (env.light ? Math.floor(GLOBAL_VOICE_CAP / 3) : GLOBAL_VOICE_CAP);   // [Fast] ~21 voices max in Light
   // everything the graph needs before it can play: impulse responses, noise loops, night rain (if used)
   const usesNight = p => (p?.tracks || []).some(t => t.kind !== 'song' && t.instrument?.id === 'texture' && resolveParams('texture', t.instrument.preset, t.instrument.params || {})?.noise === 'nightrain');
   function assetsReady() {
@@ -240,7 +240,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
   function buildTrack(spec) {
     const tr = { id: spec.id, spec, input: ctx.createGain(), chainOut: ctx.createGain(), fader: ctx.createGain(), panner: ctx.createStereoPanner(),
       mute: ctx.createGain(), sendSpace: ctx.createGain(), sendEcho: ctx.createGain(), analyser: ctx.createAnalyser(), fx: [], sig: '', live: new Map(), voices: [] };
-    tr.analyser.fftSize = 1024; tr.buf = new Float32Array(1024);
+    tr.analyser.fftSize = env.light ? 256 : 1024; tr.buf = new Float32Array(tr.analyser.fftSize);   // [Fast]
     tr.chainOut.connect(tr.fader); tr.fader.connect(tr.panner); tr.panner.connect(tr.mute);
     tr.mute.connect(sum); tr.mute.connect(tr.sendSpace); tr.mute.connect(tr.sendEcho); tr.mute.connect(tr.analyser);
     tr.mute.connect(keyBus);   // [Pro upgrade 4] the ducking follower listens to the dry mix here
@@ -581,9 +581,10 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
       if (playing) endBeat = projectBeats();
       const want = songsInProject(project);
       // songs are decoded and every buffer the graph needs is made here (worker / idle time), never on play()
-      await Promise.all([...want.map(id => loadSong(ctx, id, songBaseUrl).catch(e => console.warn('[tape] song failed to load', id, e))),
+      const warming = Promise.all([...want.map(id => loadSong(ctx, id, songBaseUrl).catch(e => console.warn('[tape] song failed to load', id, e))),
         assetsReady().catch(e => console.warn('[tape] assets', e)), prewarm(project).catch(e => console.warn('[tape] prewarm', e)),
         warmSamples(project).catch(e => console.warn('[tape] samples', e))]);
+      if (!env.light || offline) await warming;   // [Fast] Light/phone: piano is playable immediately; song decode+prewarm finish in background (scheduler lazy-loads missing buffers)
       if (!offline) ensureBasics(ctx.sampleRate).catch(() => { });   // night rain too, in the background, for later edits
       return engine;
     },
