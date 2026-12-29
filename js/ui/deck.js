@@ -11,7 +11,7 @@ export function canvasSize(canvas) {
   return r;
 }
 function fit(canvas) {
-  const dpr = Math.min(2, window.devicePixelRatio || 1), r = canvasSize(canvas);
+  const dpr = Math.min(matchMedia('(pointer: coarse)').matches && Math.min(screen.width,screen.height)<600 ? 1 : 2, window.devicePixelRatio || 1), r = canvasSize(canvas);   // [Fast] reel canvas at 1x on phones: raster was a top jank source
   const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   return { g: canvas.getContext('2d'), w, h, dpr };

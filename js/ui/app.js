@@ -17,8 +17,17 @@ import { SONGS, loadSong } from '../../lib/songs.js?v=14';
 import { addUserSongs, removeUserSong } from '../../lib/user-songs.js?v=14';
 import { openProjects, autosave } from '../../lib/storage.js?v=14';
 import { measure } from '../../lib/export.js?v=14';
-import { initVisual, openVisual, isVisualOpen, exportVideoFor } from '../visual/visual-panel.js?v=14';
-import { mountStudio3D } from '../ui3d/studio3d.js?v=14';
+// [Fast] visual panel + 3D deck are desktop/heavy: lazy-load on first use so phones parse far less JS at boot.
+let visualMod=null, visualArgs=null;
+const loadVisual=()=>visualMod||(visualMod=import('../visual/visual-panel.js?v=16').then(m=>{if(visualArgs)m.initVisual(visualArgs);return m;}));
+const initVisual=args=>{visualArgs=args; if(!PHONE_SCREEN) loadVisual();};
+const openVisual=async opts=>{const m=await loadVisual(); return m.openVisual(opts);};
+const isVisualOpen=()=>false;
+const exportVideoFor=async opts=>{const m=await loadVisual(); return m.exportVideoFor(opts);};
+let ui3dReal=null;
+const mountStudio3D=opts=>{ const stub={frame(){},setLight(){},settingsRow:()=>h('span')};
+  if(!opts.pcOnly) import('../ui3d/studio3d.js?v=16').then(m=>{ui3dReal=m.mountStudio3D(opts); stub.frame=a=>ui3dReal.frame(a); stub.setLight=a=>ui3dReal.setLight(a); stub.settingsRow=()=>ui3dReal.settingsRow();}).catch(()=>{});
+  return stub; };
 import { initSteps, renderSteps, isDrumTrack } from './steps.js?v=14';
 import { openChooser, closeChooser, blankProject, starterProject as styleStarter, guideFor, starterById } from './starters.js?v=14';
 import { worldById, worldGuideFor } from './worlds.js?v=14';   // [Soul Studio] data only: deck tint + guide for legacy world tapes
@@ -48,6 +57,7 @@ if (PHONE_SCREEN) document.documentElement.classList.add('phone-mode');
 async function boot() {
   S.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });   // [UX] 'playback' made keys feel late on his phone
   S.engine = await loadEngine(S.ctx);
+  initLight();   // [Fast] decide Light BEFORE loading the tape so phones skip blocking decode/prewarm
   if (S.engine.isMock && new URLSearchParams(location.search).get('engine') !== 'mock') toast('The full sound engine did not load; playing simple tones.');
   try { S.store = await openProjects({ appKey: 'tape' }); } catch (e) { console.warn('[slowreel] storage', e); }
   let proj = null;
@@ -838,7 +848,7 @@ let raf = 0, lastT = 0, quietSince = 0, lastDecor = 0, decorN = 0, level = 0;
 const phoneMQ = matchMedia('(max-width: 760px)');
 const isPhoneUI = () => PHONE_SCREEN || phoneMQ.matches;   // [phone studio] landscape phones count too
 const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
-const decorFps = () => (isPhoneUI() ? 15 : S.light ? 20 : 30);   // [UX] reel animation is decoration; 15fps leaves the A32 headroom for sound
+const decorFps = () => (isPhoneUI() ? 10 : S.light ? 20 : 30);   // [UX] reel animation is decoration; 15fps leaves the A32 headroom for sound
 function startLoop() { if (!raf && !document.hidden) { lastT = performance.now(); lastDecor = 0; quietSince = 0; raf = requestAnimationFrame(loop); } }
 function loop(now) {
   raf = 0;
@@ -856,7 +866,7 @@ function loop(now) {
   let moving = false;
   if (decor) {
     const dt = lastDecor ? Math.min(0.1, (now - lastDecor) / 1000) : 1 / decorFps(); lastDecor = now; decorN++;
-    if (an) { const b = loop.buf || (loop.buf = new Float32Array(an.fftSize)); an.getFloatTimeDomainData(b); let s = 0; for (let i = 0; i < b.length; i += 4) s += b[i] * b[i]; level = Math.sqrt(s / (b.length / 4)) * 3; }
+    if (an) { const b = loop.buf || (loop.buf = new Float32Array(an.fftSize)); an.getFloatTimeDomainData(b); let s = 0; for (let i = 0; i < b.length; i += 16) s += b[i] * b[i]; level = Math.sqrt(s / (b.length / 16)) * 3; }
     if (phone) phoneFrame({ beat, dt, level, playing: S.playing, frac });
     else {
       deck.draw({ playing: S.playing || !!preview, frac: clamp(frac, 0, 1), level, analyser: an, dt, still: reduceMQ.matches });
@@ -881,7 +891,7 @@ function drawIdle() {
   else { deck.draw({ playing: false, frac: clamp(b / songBeats(), 0, 1), level: 0, analyser: null, dt: 0 }); vu.draw({ analyser: null, playing: false, dt: 1 }); ui3d.frame({ playing: false, frac: clamp(b / songBeats(), 0, 1), level: 0, beat: b }); }
   updateMeters({}); animateCloud(0, 0);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else startLoop(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; if(!S.playing) S.ctx?.suspend?.(); } else { S.ctx?.resume?.(); startLoop(); } });   // [Fast] free the audio thread when hidden & not playing
 new ResizeObserver(() => { if (!raf) drawIdle(); }).observe($('deck-glass'));
 phoneMQ.addEventListener?.('change', () => { if (!raf) drawIdle(); });
 
@@ -907,7 +917,7 @@ function initLight() {
   if (q === '1' || q === '0') { setLight(q === '1', { save: false }); return; }
   const saved = lsGet(LIGHT_KEY);
   if (saved === 'on' || saved === 'off') { setLight(saved === 'on', { save: false }); return; }
-  if (PHONE_SCREEN) return;   // [UX] no offline speed probe on his phone: it stutters the first minute. Light mode is one tap in Your tape.
+  if (PHONE_SCREEN) { setLight(true, { save:false }); return; }   // [Fast] Light ON by default on phones (A32 ran awful full); his saved choice above still wins, toggle in Your tape.
   if (probeInfo && Date.now() - (probeInfo.at || 0) < 30 * 864e5) { if (probeInfo.rtf < PROBE_MIN_RTF) setLight(true, { save: false }); return; }
   // no choice and no recent probe: measure once, when the studio is idle. The probe never runs while the tape plays:
   // pressing play aborts it (it stops its main-thread work and is tried again later), and the second chance waits too.
