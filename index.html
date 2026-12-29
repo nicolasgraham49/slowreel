@@ -1,7 +1,7 @@
 <meta charset="utf-8">
 <title>Slowreel</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#14171c">
+<meta name="theme-color" content="#05070d">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,6 +14,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦊</text></svg>">
 <link rel="stylesheet" href="css/phone-export.css?v=14">
 <link rel="stylesheet" href="css/dark-phone.css?v=14">
+<link rel="stylesheet" href="css/snowfall.css?v=15">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -172,92 +173,152 @@
   </section>
 </div>
 
-<section class="phone" id="phone" aria-label="Slowreel pocket">
-  <div class="ph-head">
+<section class="phone ux-phone" id="phone" aria-label="Slowreel pocket">
+  <!-- [UX redesign] Phone-first flow: opens on Piano (play in one tap), tabs in the order he
+       uses them (Piano / Make / Sounds / Easy pads / Your tape). All old ids kept. New ux-*
+       classes are styling hooks for the designer; layout-critical bits reuse existing classes. -->
+  <div class="ph-head ux-head">
     <div class="brand-name"><svg aria-hidden="true" width="22" height="22"><use href="#i-fox"/></svg>Slowreel</div>
-    <div class="label">Pocket studio<br>for Nicofoxheart</div>
+    <div class="ux-save-pill" id="ph-save-state" role="status">✓ Saved on this phone</div>
   </div>
-  <div class="module ph-window">
+  <div class="module ph-window ux-deck">
     <div class="glass">
       <canvas id="ph-deck" role="img" aria-label="Tape deck visual"></canvas>
       <div class="ph-meta"><strong id="ph-title">Morning Tape</strong><span id="ph-time">00:00</span></div>
       <div class="ph-bar"><i id="ph-bar"></i></div>
     </div>
   </div>
-  <div class="ph-transport">
-    <button class="key" id="ph-return" aria-label="Return to start"><svg><use href="#i-return"/></svg></button>
-    <button class="key dark" id="ph-play" aria-label="Play" aria-pressed="false"><span class="led"></span><svg><use href="#i-play"/></svg></button>
+  <p class="ph-note ux-invite" id="ph-invite">Tap the keys and play. Nothing here can break your tape.</p>
+  <div class="ph-transport ux-transport">
+    <button class="key" id="ph-return" aria-label="Back to the start"><svg><use href="#i-return"/></svg></button>
+    <button class="key dark ux-play" id="ph-play" aria-label="Play" aria-pressed="false"><span class="led"></span><svg><use href="#i-play"/></svg><span id="ph-play-label">Play</span></button>
     <button class="key" id="ph-stop" aria-label="Stop"><svg><use href="#i-stop"/></svg></button>
   </div>
-  <div class="seg seg5" role="tablist" aria-label="Mode">
-    <button class="key" role="tab" id="ph-listen" aria-selected="true">Listen</button>
-    <button class="key" role="tab" id="ph-pads-tab" aria-selected="false">Pads</button>
-    <button class="key" role="tab" id="ph-piano-tab" aria-selected="false">Piano</button>
+  <div class="seg seg5 ux-tabs" role="tablist" aria-label="Mode">
+    <button class="key" role="tab" id="ph-piano-tab" aria-selected="true">Piano</button>
     <button class="key" role="tab" id="ph-make-tab" aria-selected="false">Make</button>
     <button class="key" role="tab" id="ph-dark-tab" aria-selected="false">Sounds</button>
+    <button class="key" role="tab" id="ph-pads-tab" aria-selected="false">Easy</button>
+    <button class="key" role="tab" id="ph-listen" aria-selected="false">Your tape</button>
   </div>
-  <div id="ph-listen-pane">
-    <ul class="ph-tracks" id="ph-tracks"></ul>
-    <p class="ph-note" id="ph-save-note">Your tape saves on this phone automatically.</p>
-    <div class="ph-row2">
-      <button class="key ph-big" id="ph-audio" type="button">Your tapes</button>
-      <button class="key ph-big" id="ph-video" type="button">Make a music video</button>
-    </div>
-  </div>
-  <div id="ph-make-pane" hidden>
+
+  <div id="ph-piano-pane">
     <div class="pad-ctl">
-      <select class="sel" id="ph-make-track" aria-label="Track to edit"></select>
-      <button class="key" id="ph-roll-dn" aria-label="Notes lower">-</button>
-      <span class="mono" id="ph-roll-oct" aria-live="polite">Oct 3</span>
-      <button class="key" id="ph-roll-up" aria-label="Notes higher">+</button>
-    </div>
-    <div class="seg seg4 ph-len" role="group" aria-label="Note length in beats">
-      <button class="key" data-len="1" aria-pressed="false">1 beat</button>
-      <button class="key" data-len="2" aria-pressed="false">2</button>
-      <button class="key" data-len="4" aria-pressed="true">4 · long</button>
-      <button class="key" data-len="8" aria-pressed="false">8 · drone</button>
-    </div>
-    <div class="ph-roll-wrap" id="ph-roll-wrap"><div class="ph-roll" id="ph-roll" aria-label="Thumb piano roll: tap a cell to place or remove a note"></div></div>
-    <p class="ph-note">Tap a cell to place a note, tap it again to take it out. Every row is in key. Press play and build while it loops in your head.</p>
-    <button class="key ph-big" id="ph-loop" type="button" aria-pressed="false">Loop first 4 bars</button>
-  </div>
-  <div id="ph-piano-pane" hidden>
-    <div class="pad-ctl">
-      <select class="sel" id="ph-piano-track" aria-label="Piano sound"></select>
-      <button class="key" id="ph-piano-dn" aria-label="Octave down">-</button>
-      <span class="mono" id="ph-piano-oct" aria-live="polite">Oct 4</span>
-      <button class="key" id="ph-piano-up" aria-label="Octave up">+</button>
+      <select class="sel" id="ph-piano-track" aria-label="Sound you are playing"></select>
+      <button class="key" id="ph-piano-dn" aria-label="Lower keys">−</button>
+      <span class="mono ux-oct-label" id="ph-piano-oct" aria-live="polite">Middle keys</span>
+      <button class="key" id="ph-piano-up" aria-label="Higher keys">+</button>
     </div>
     <div id="ph-piano-mount"></div>
-    <div class="ph-piano-ctl">
-      <button class="key" id="ph-sustain" type="button" aria-pressed="false">Sustain</button>
-      <button class="key" id="ph-quantize" type="button" aria-pressed="false">Quantize</button>
-      <button class="key" id="ph-labels" type="button" aria-pressed="true">Labels</button>
-      <button class="key signal" id="ph-rec" type="button" aria-pressed="false">● Record</button>
+    <p class="ph-note ph-left ux-status" id="ph-rec-status" role="status">Just play — or tap Record and what you play lands in Make.</p>
+    <div class="ph-piano-ctl ux-piano-ctl">
+      <button class="key signal ux-rec" id="ph-rec" type="button" aria-pressed="false">● Record</button>
+      <button class="key" id="ph-undo" type="button">↩ Undo</button>
+      <button class="key" id="ph-sustain" type="button" aria-pressed="false" title="Notes keep ringing after you let go, like a piano pedal">Hold notes</button>
+      <button class="key" id="ph-quantize" type="button" aria-pressed="false" title="Gently moves recorded notes onto the beat">Fix timing</button>
     </div>
-    <p class="ph-note ph-left">Real piano keys: play chords with many fingers, slide for glissando, press low on a key to play harder. Dots are notes in the tape key. Record while it plays and your notes land in Make.</p>
+    <div class="ph-row2 ux-take-bar" id="ph-take-bar" hidden style="display:none">
+      <button class="key ph-big" id="ph-see-notes" type="button">See my notes in Make →</button>
+      <button class="key ph-big" id="ph-del-take" type="button">Delete that take</button>
+    </div>
+    <p class="ph-note ph-left">Play with many fingers, slide across keys, press low on a key to play louder. Orange dots fit your song.</p>
+    <button class="key ph-big" id="ph-labels" type="button" aria-pressed="true">Note names on/off</button>
   </div>
+
+  <div id="ph-make-pane" hidden>
+    <div class="pad-ctl">
+      <select class="sel" id="ph-make-track" aria-label="Sound to edit"></select>
+      <button class="key" id="ph-roll-dn" aria-label="Lower notes">−</button>
+      <span class="mono ux-oct-label" id="ph-roll-oct" aria-live="polite">Low notes</span>
+      <button class="key" id="ph-roll-up" aria-label="Higher notes">+</button>
+    </div>
+    <div class="pad-ctl ux-bar-pager" style="margin-top:8px">
+      <button class="key" id="ph-bars-prev" type="button" aria-label="Earlier bars">◀</button>
+      <span class="mono ux-bar-label" id="ph-bar-label" aria-live="polite" style="flex:1;text-align:center">Bars 1–4</span>
+      <button class="key" id="ph-bars-next" type="button" aria-label="Later bars">▶</button>
+      <button class="key" id="ph-make-undo" type="button">↩ Undo</button>
+    </div>
+    <div class="seg seg4 ph-len" role="group" aria-label="How long new notes are">
+      <button class="key" data-len="1" aria-pressed="false">Short</button>
+      <button class="key" data-len="2" aria-pressed="false">2 beats</button>
+      <button class="key" data-len="4" aria-pressed="true">Long</button>
+      <button class="key" data-len="8" aria-pressed="false">Drone</button>
+    </div>
+    <div class="ph-roll-wrap" id="ph-roll-wrap"><div class="ph-roll" id="ph-roll" aria-label="Note grid: tap an empty box to place a note, tap a note to move or delete it"></div></div>
+    <div class="ux-note-bar" id="ph-note-bar" hidden>
+      <p class="ph-note ph-left ux-status" id="ph-note-status" role="status"></p>
+      <div class="ph-piano-ctl">
+        <button class="key" id="ph-note-left" type="button">◀ Earlier</button>
+        <button class="key" id="ph-note-right" type="button">Later ▶</button>
+        <button class="key" id="ph-note-up" type="button">▲ Higher</button>
+        <button class="key signal" id="ph-note-del" type="button">Delete note</button>
+      </div>
+    </div>
+    <p class="ph-note ph-left" id="ph-make-hint">Tap an empty box to put a note there. Tap a note to move or delete it. Every row fits your song.</p>
+    <button class="key ph-big" id="ph-loop" type="button" aria-pressed="false">Loop these bars</button>
+  </div>
+
   <div id="ph-dark-pane" hidden>
-    <p class="ph-note ph-left">Soft Ambient + Dark Ambient — 32 instruments, all synthesized, nothing pre-composed. Tap one to add it as a track and hear it. Star the ones you love.</p>
+    <p class="ph-note ph-left">Tap a sound to hear it and put it on your tape. Star the ones you love.</p>
     <div class="ph-sound-tools">
       <input class="txt" id="ph-sound-search" type="search" placeholder="Search sounds… (felt, choir, rain)" aria-label="Search sounds" autocomplete="off">
-      <button class="key" id="ph-sound-fav" type="button" aria-pressed="false">★</button>
+      <button class="key" id="ph-sound-fav" type="button" aria-pressed="false" aria-label="Show only starred sounds">★ Mine</button>
     </div>
+    <p class="ph-note ph-left ux-status" id="ph-sound-status" role="status" hidden></p>
+    <button class="key ph-big signal" id="ph-sound-play" type="button" hidden>Play it on the Piano →</button>
     <div id="ph-sound-sections"></div>
-    <button class="key ph-big signal" id="ph-soft-tape" type="button">New soft tape (C major, 64 BPM)</button>
-    <p class="ph-note">Night Felt Piano, Dawn Strings and Halo Pad tracks, empty and looping.</p>
-    <button class="key ph-big signal" id="ph-dark-tape" type="button">New dark tape (A minor, 62 BPM)</button>
-    <p class="ph-note">Abyss Drone, Void Pad and Ghost Choir tracks, empty and ready. Your current tape stays saved either way.</p>
+    <button class="key ph-big" id="ph-more-sounds" type="button" aria-expanded="false">Show all the other sounds</button>
+    <div id="ph-more-sections" hidden></div>
+    <button class="key ph-big signal" id="ph-soft-tape" type="button" style="margin-top:14px">Start a new soft tape</button>
+    <p class="ph-note">Felt piano, strings and a warm pad, empty and looping. Your tape now stays saved.</p>
+    <button class="key ph-big signal" id="ph-dark-tape" type="button">Start a new dark tape</button>
+    <p class="ph-note">Deep drone, dark pad and far-away voices, empty and looping.</p>
   </div>
+
   <div id="ph-pads-pane" hidden>
+    <p class="ph-note ph-left">Easy pads — every pad fits your song, so nothing sounds wrong. Record works here too.</p>
     <div class="pad-ctl">
       <select class="sel" id="ph-sound" aria-label="Pad sound"></select>
-      <button class="key" id="ph-oct-dn" aria-label="Octave down">-</button>
-      <span class="mono" id="ph-oct" aria-live="polite">Oct 4</span>
-      <button class="key" id="ph-oct-up" aria-label="Octave up">+</button>
+      <button class="key" id="ph-oct-dn" aria-label="Lower pads">−</button>
+      <span class="mono ux-oct-label" id="ph-oct" aria-live="polite">Middle</span>
+      <button class="key" id="ph-oct-up" aria-label="Higher pads">+</button>
     </div>
     <div class="pads" id="pads" style="margin-top:10px"></div>
     <p class="ph-note" id="ph-scale-note"></p>
+    <button class="key ph-big signal" id="ph-pads-rec" type="button" aria-pressed="false">● Record</button>
+  </div>
+
+  <div id="ph-listen-pane" hidden>
+    <button class="key ph-big signal ux-export" id="ph-export" type="button">⬇ Get my song as an MP3</button>
+    <p class="ph-note" id="ph-save-note">Your tape saves on this phone by itself, as you work.</p>
+    <div class="pad-ctl ux-tempo" aria-label="Speed">
+      <span class="ux-field-label">Speed</span>
+      <button class="key" id="ph-tempo-dn" type="button" aria-label="Slower">−</button>
+      <span class="mono" id="ph-tempo-val" aria-live="polite" style="flex:1;text-align:center">64</span>
+      <button class="key" id="ph-tempo-up" type="button" aria-label="Faster">+</button>
+    </div>
+    <div class="pad-ctl ux-key" style="margin-top:8px">
+      <span class="ux-field-label">Key</span>
+      <select class="sel" id="ph-key" aria-label="Key of the song"></select>
+      <select class="sel" id="ph-scale" aria-label="Happy, sad, or dreamy"></select>
+    </div>
+    <div class="seg seg4 ph-len ux-loop-len" role="group" aria-label="Loop length" style="margin-top:8px">
+      <button class="key" data-loop="0" aria-pressed="false">No loop</button>
+      <button class="key" data-loop="2" aria-pressed="false">Loop 2 bars</button>
+      <button class="key" data-loop="4" aria-pressed="false">Loop 4</button>
+      <button class="key" data-loop="8" aria-pressed="false">Loop 8</button>
+    </div>
+    <h3 class="ph-family">Sounds on this tape</h3>
+    <ul class="ph-tracks" id="ph-tracks"></ul>
+    <div class="ph-row2">
+      <button class="key ph-big" id="ph-undo2" type="button">↩ Undo</button>
+      <button class="key ph-big" id="ph-light" type="button" aria-pressed="false" title="Easier on a slower phone; your saved song keeps the full sound">Light mode</button>
+    </div>
+    <p class="ph-note ph-left">Light mode: if the phone stutters, turn this on. Your MP3 still gets the full sound.</p>
+    <div class="ph-row2">
+      <button class="key ph-big" id="ph-audio" type="button">All my tapes</button>
+      <button class="key ph-big" id="ph-video" type="button">Make a music video</button>
+    </div>
   </div>
 </section>
 
@@ -279,7 +340,7 @@
 
 <div class="scrim" id="export-scrim" hidden>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="exp-title">
-    <header><h2 id="exp-title">Export master</h2><button class="key sm sq" id="exp-close" aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+    <header><h2 id="exp-title">Get my song</h2><button class="key sm sq" id="exp-close" aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
     <div class="dbody" id="exp-body"></div>
     <footer id="exp-foot"></footer>
   </div>
