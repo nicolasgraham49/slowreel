@@ -5,10 +5,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&display=swap">
 <link rel="stylesheet" href="css/studio.css?v=14">
-<link rel="stylesheet" href="css/visual.css?v=14">
-<link rel="stylesheet" href="css/studio3d.css?v=14">
+<link rel="stylesheet" href="css/visual.css?v=14" media="(min-width:761px)">
+<link rel="stylesheet" href="css/studio3d.css?v=14" media="(min-width:761px)">
 <link rel="stylesheet" href="css/starters.css?v=14">
 <link rel="stylesheet" href="css/worlds.css?v=14">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦊</text></svg>">
@@ -312,7 +312,7 @@
     <ul class="ph-tracks" id="ph-tracks"></ul>
     <div class="ph-row2">
       <button class="key ph-big" id="ph-undo2" type="button">↩ Undo</button>
-      <button class="key ph-big" id="ph-light" type="button" aria-pressed="false" title="Easier on a slower phone; your saved song keeps the full sound">Light mode</button>
+      <button class="key ph-big" id="ph-light" type="button" aria-pressed="false" title="Easier on a slower phone; your saved song keeps the full sound">Light mode (faster on this phone)</button>
     </div>
     <p class="ph-note ph-left">Light mode: if the phone stutters, turn this on. Your MP3 still gets the full sound.</p>
     <div class="ph-row2">
@@ -349,4 +349,4 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
-<script type="module" src="js/ui/app.js?v=14"></script>
+<script type="module" src="js/ui/app.js?v=16"></script>
