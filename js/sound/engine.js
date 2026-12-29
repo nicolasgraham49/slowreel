@@ -2,20 +2,20 @@
 //   import { createEngine } from './js/sound/engine.js';
 //   const engine = await createEngine({ context: new AudioContext() });
 //   await engine.load(engine.demo); engine.play(0);
-import { clamp, dbToGain, gainToDb, num, rng, safetyCurve, disconnectAll } from './util.js?v=11';
-import { INSTRUMENTS, INSTRUMENT_MAP, resolveParams } from './instruments.js?v=11';
-import { EFFECTS, createEffect, resolveFx, createFeedbackTail } from './effects.js?v=11';
-import { SONGS, loadSong, songBuffer, songsInProject } from './songs.js?v=11';
-import { REVERB_TYPES } from './reverb.js?v=11';
-import { ensureBasics, ensureNight, assetMode, ensureIR } from './assets.js?v=11';
-import { noiseBuffer } from './util.js?v=11';
-import { nightBuffer } from './nightrain.js?v=11';
-import { DEMO } from './demo.js?v=11';
+import { clamp, dbToGain, gainToDb, num, rng, safetyCurve, disconnectAll } from './util.js?v=14';
+import { INSTRUMENTS, INSTRUMENT_MAP, resolveParams } from './instruments.js?v=14';
+import { EFFECTS, createEffect, resolveFx, createFeedbackTail } from './effects.js?v=14';
+import { SONGS, loadSong, songBuffer, songsInProject } from './songs.js?v=14';
+import { REVERB_TYPES } from './reverb.js?v=14';
+import { ensureBasics, ensureNight, assetMode, ensureIR } from './assets.js?v=14';
+import { noiseBuffer } from './util.js?v=14';
+import { nightBuffer } from './nightrain.js?v=14';
+import { DEMO } from './demo.js?v=14';
 // Round 2 "Antent pack": new effects, the arpeggiator, the Chop Sampler's samples and automation lanes
-import { FX2, createFx2, resolveFx2, scheduleFx } from './fx2.js?v=11';
-import { arpNotes } from './arp.js?v=11';
-import { ensureSamples, setSampleSongBase, warmSampler } from './sampler.js?v=11';
-import { applyAutomation, resetAutomation } from '../ui/automation.js?v=11';
+import { FX2, createFx2, resolveFx2, scheduleFx } from './fx2.js?v=14';
+import { arpNotes } from './arp.js?v=14';
+import { ensureSamples, setSampleSongBase, warmSampler } from './sampler.js?v=14';
+import { applyAutomation, resetAutomation } from '../ui/automation.js?v=14';
 
 const GLOBAL_VOICE_CAP = 64, GRAIN_CAP = 64;   // Light mode halves both (and every instrument's own voice cap)
 const DEFAULT_SPACE_FX = () => [{ id: 'reverb', params: { type: 'hall', mix: 1, size: 1.25, tone: 0.45, preDelay: 0.03 }, bypass: false }];
@@ -156,7 +156,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
   }
 
   function buildChain(list, input, out, old) {
-    if (old) for (const f of old) f.dispose();
+    if (old) for (const f of old) if (f) f.dispose();   // [Ambient Max] unknown-FX placeholders are null; old tapes must not crash a rebuild
     try { input.disconnect(); } catch (e) { }
     const fx = [];
     let node = input;
@@ -517,6 +517,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
     demo: clone(DEMO),
     instruments: INSTRUMENTS.map(i => ({
       id: i.id, name: i.name, kind: i.kind, maxVoices: i.maxVoices, region: i.region || '',
+      ...(i.blurb ? { blurb: i.blurb } : {}), ...(i.tags ? { tags: [...i.tags] } : {}),   // [Ambient Max] library search/favorites metadata
       ...(i.drumMap ? { drumMap: i.drumMap.map(d => ({ midi: d.midi, name: d.name, short: d.short })) } : {}),
       presets: i.presets.map(p => ({ id: p.id, name: p.name })),
       macros: i.macros.map(id => { const p = i.params.find(x => x.id === id); return { id, name: p.name, min: p.min, max: p.max, default: p.default, unit: p.unit }; }),

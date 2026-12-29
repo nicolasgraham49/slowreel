@@ -3,7 +3,7 @@
 //   schedule?(fromBeat, toBeat, timeAt, project), ap?: {paramId: {param: AudioParam, map(v)}}}   (env: {bpm()}).
 // Beat-synced effects (pump, tape stop, auto filter phase) need the engine to call schedule() for each scheduled range,
 // the same place it schedules notes: scheduleFx(fxList, fromBeat, toBeat, timeAt, project). Native nodes only (no worklets).
-import { clamp, disconnectAll, cached, sp } from './util.js?v=11';
+import { clamp, disconnectAll, cached, sp, noiseBuffer, satCurve } from './util.js?v=14';
 
 const P = (id, name, min, max, def, unit = '', extra = {}) => ({ id, name, min, max, default: def, unit, ...extra });
 const E = (id, name, options, def) => ({ id, name, min: 0, max: options.length - 1, default: def, unit: '', type: 'enum', options });
@@ -50,7 +50,7 @@ export function createFx2(ctx, id, params = {}, env = { bpm: () => 70 }) {
   const def = DEFS[id]; if (!def) return null;
   const p = resolveFx2(id, params);
   if (id === 'pump' && params.keyTrack) p.keyTrack = params.keyTrack;   // optional: which drum track keys the pump
-  const fx = { pump: makePump, tapestop: makeTapeStop, crusher: makeCrusher, autofilter: makeAutoFilter, widener: makeWidener, cavern: makeCavern, deeptrem: makeDeepTrem, underwater: makeUnderwater }[id](ctx, p, env);
+  const fx = { pump: makePump, tapestop: makeTapeStop, crusher: makeCrusher, autofilter: makeAutoFilter, widener: makeWidener, cavern: makeCavern, deeptrem: makeDeepTrem, underwater: makeUnderwater, halo: makeHalo, vastverb: makeVastVerb, worntape: makeWornTape, freezeverb: makeFreezeVerb, ensemble: makeEnsemble, warmth: makeWarmth }[id](ctx, p, env);
   fx.id = id; fx.params = p;
   const set = fx.set;
   fx.set = (k, v) => { if (!(k in p) && k !== 'keyTrack') return; p[k] = v; set(k, v); };
@@ -205,6 +205,7 @@ function makeWidener(ctx, p) {
   const mono = () => { const g = ctx.createGain(); g.channelCount = 1; g.channelCountMode = 'explicit'; return g; };
   const mL = mono(), mR = mono(), sL = mono(), sR = mono(), M = mono(), S = mono(), hp = ctx.createBiquadFilter(), w = mono(), inv = mono();
   const hd = ctx.createDelay(0.05), hhp = ctx.createBiquadFilter(), hg = mono();
+  const dryG = ctx.createGain(), wetG = ctx.createGain(); dryG.gain.value = 0; wetG.gain.value = 1;
   mL.gain.value = 0.5; mR.gain.value = 0.5; sL.gain.value = 0.5; sR.gain.value = -0.5; inv.gain.value = -1;
   hp.type = 'highpass'; hp.Q.value = 0.6; hhp.type = 'highpass'; hhp.Q.value = 0.6; hd.delayTime.value = 0.013;
   input.connect(split);
@@ -213,14 +214,16 @@ function makeWidener(ctx, p) {
   S.connect(hp); hp.connect(w);
   M.connect(hd); hd.connect(hhp); hhp.connect(hg); hg.connect(w);
   M.connect(merge, 0, 0); M.connect(merge, 0, 1); w.connect(merge, 0, 0); w.connect(inv); inv.connect(merge, 0, 1);
-  merge.connect(output);
+  merge.connect(wetG); wetG.connect(output);
+  input.connect(dryG); dryG.connect(output);   // [Ambient Max] parallel dry for the Mix knob (default mix 1)
   const apply = (t = ctx.currentTime) => {
     sp(w.gain, clamp(p.width, 0, 2), t, 0.03); sp(hg.gain, clamp(p.haas, 0, 1) * 0.6, t, 0.03);
     sp(hp.frequency, clamp(p.bassMono, 20, 400), t, 0.03); sp(hhp.frequency, Math.max(180, p.bassMono * 1.5), t, 0.03);
+    const mx = clamp(p.mix ?? 1, 0, 1); sp(wetG.gain, Math.sin(mx * Math.PI / 2), t, 0.03); sp(dryG.gain, Math.cos(mx * Math.PI / 2) * (mx >= 0.999 ? 0 : 1), t, 0.03);
   };
   apply(0);
   return { input, output, set() { apply(); }, ap: { width: { param: w.gain, map: v => clamp(v, 0, 2) } },
-    dispose() { disconnectAll(input, split, merge, output, mL, mR, sL, sR, M, S, hp, w, inv, hd, hhp, hg); } };
+    dispose() { disconnectAll(input, split, merge, output, mL, mR, sL, sR, M, S, hp, w, inv, hd, hhp, hg, dryG, wetG); } };
 }
 
 
@@ -298,4 +301,248 @@ function makeUnderwater(ctx, p) {
   return { input: lp, output: lp2, set() { apply(); },
     ap: { depth: { param: lp.frequency, map: v => Math.max(120, 14000 * Math.pow(0.012, clamp(v, 0, 1))) } },
     dispose() { try { lfo.stop(); } catch (e) { } disconnectAll(lp, lp2, lfo, lg); } };
+}
+
+// ================================================================ [Ambient Max] Dec 28, 2026
+// Shared FDN core for Halo / Vast / Freeze: damped delay lines, Householder-style mix, stereo taps.
+// Loop gains stay < 1 (freeze approaches 1 with damping still in the loop, so it holds then melts).
+function makeFdn(ctx, { lines = 4, base, maxDelay = 0.9 }) {
+  const input = ctx.createGain(), wetL = ctx.createGain(), wetR = ctx.createGain();
+  const mixN = ctx.createGain(); mixN.gain.value = -2 / lines;
+  const ls = base.slice(0, lines).map((d, i) => {
+    const dl = ctx.createDelay(maxDelay), lp = ctx.createBiquadFilter(), hp = ctx.createBiquadFilter(), g = ctx.createGain();
+    const inj = ctx.createGain(), tap = ctx.createGain();
+    lp.type = 'lowpass'; lp.Q.value = -3.01; hp.type = 'highpass'; hp.frequency.value = 130; hp.Q.value = -3.01;
+    inj.gain.value = i % 2 ? -0.85 : 0.85; tap.gain.value = 0.5;
+    input.connect(inj); inj.connect(dl);
+    dl.connect(lp); lp.connect(hp); hp.connect(g); g.connect(dl);
+    hp.connect(mixN); mixN.connect(g);
+    hp.connect(tap); tap.connect(i % 2 ? wetR : wetL);
+    return { dl, lp, hp, g, d };
+  });
+  const merge = ctx.createChannelMerger(2), wet = ctx.createGain();
+  wetL.connect(merge, 0, 0); wetR.connect(merge, 0, 1); merge.connect(wet);
+  return { input, wet, lines: ls,
+    tune({ scale, toneHz, rt, t = ctx.currentTime, fbCap = 0.94 }) {
+      for (const L of ls) {
+        const dt = Math.min(maxDelay - 0.02, L.d * scale);
+        sp(L.dl.delayTime, dt, t, 0.08);
+        sp(L.lp.frequency, Math.max(240, toneHz), t, 0.05);
+        sp(L.g.gain, Math.min(fbCap, Math.pow(10, -3 * dt / Math.max(0.3, rt))), t, 0.05);
+      }
+    },
+    dispose() { disconnectAll(input, wetL, wetR, mixN, merge, wet, ...ls.flatMap(L => [L.dl, L.lp, L.hp, L.g])); } };
+}
+// Granular pitch shifter from two modulated delays crossfaded a half-window apart (no worklet, works
+// offline). Delay time ramping down = pitch up; the window sets the shift amount with the LFO rate.
+function makePitchShift(ctx, semis) {
+  const input = ctx.createGain(), output = ctx.createGain();
+  const W = 0.11;                                   // grain window, seconds
+  const ratio = Math.pow(2, semis / 12);
+  const rate = Math.abs(1 - ratio) / W;             // ramps per second for the requested shift
+  const dir = semis >= 0 ? -1 : 1;
+  const parts = [0, 0.5].map(phase => {
+    const dl = ctx.createDelay(0.3), g = ctx.createGain();
+    dl.delayTime.value = W / 2; g.gain.value = 0.5;
+    const saw = ctx.createOscillator(); saw.type = 'sawtooth'; saw.frequency.value = Math.max(0.2, rate);
+    const sg = ctx.createGain(); sg.gain.value = dir * W * Math.abs(1 - ratio) / 2 / Math.max(0.2, Math.abs(1 - ratio)) * Math.abs(1 - ratio);
+    sg.gain.value = dir * W / 2;
+    saw.connect(sg); sg.connect(dl.delayTime);
+    const tri = ctx.createOscillator(); tri.type = 'triangle'; tri.frequency.value = Math.max(0.2, rate);
+    const tg = ctx.createGain(); tg.gain.value = 0.5;
+    tri.connect(tg); tg.connect(g.gain);
+    input.connect(dl); dl.connect(g); g.connect(output);
+    const t0 = ctx.currentTime;
+    saw.start(t0 + phase / Math.max(0.2, rate)); tri.start(t0 + phase / Math.max(0.2, rate));
+    return { dl, g, saw, tri, sg, tg };
+  });
+  return { input, output,
+    dispose() { for (const q of parts) { try { q.saw.stop(); q.tri.stop(); } catch (e) { } disconnectAll(q.dl, q.g, q.saw, q.tri, q.sg, q.tg); } disconnectAll(input, output); } };
+}
+
+// ---------- Halo Shimmer: diffuse FDN with a pitch shifter inside the feedback path (Eno halo) ----------
+function makeHalo(ctx, p, env) {
+  const io = dryWet(ctx, p.mix);
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 240; hp.Q.value = -3.01;
+  const fdn = makeFdn(ctx, { lines: 4, base: [0.037, 0.053, 0.071, 0.097] });
+  io.input.connect(hp); hp.connect(fdn.input);
+  fdn.wet.connect(io.wet);
+  let shifter = null, fbG = null, fbLp = null;
+  const buildFeedback = () => {
+    if (shifter) { shifter.dispose(); disconnectAll(fbG, fbLp); }
+    shifter = makePitchShift(ctx, clamp(+p.shift || 12, -12, 12));
+    fbLp = ctx.createBiquadFilter(); fbLp.type = 'lowpass'; fbLp.Q.value = -3.01;
+    fbG = ctx.createGain();
+    fdn.wet.connect(shifter.input); shifter.output.connect(fbLp); fbLp.connect(fbG); fbG.connect(fdn.input);
+  };
+  const apply = (t = ctx.currentTime) => {
+    fdn.tune({ scale: 0.7 + p.size * 2.4, toneHz: 2600 + p.tone * 4200, rt: 2.2 + p.feedback * 7, t });
+    if (fbLp) sp(fbLp.frequency, 2400 + p.tone * 3800, t, 0.05);
+    if (fbG) sp(fbG.gain, clamp(p.feedback, 0, 1) * 0.62, t, 0.06);   // feedback capped: halo, never runaway
+  };
+  buildFeedback(); apply(0);
+  return { input: io.input, output: io.output,
+    set(k, v) { if (k === 'mix') io.setMix(v); else if (k === 'shift') { buildFeedback(); apply(); } else apply(); },
+    dispose() { shifter?.dispose(); fdn.dispose(); disconnectAll(io.input, io.output, io.dry, io.wet, hp, fbG, fbLp); } };
+}
+
+// ---------- Vast Verb: six-line diffuse FDN, allpass-smeared input, modulated lines, pre-delay ----------
+function makeVastVerb(ctx, p, env) {
+  const io = dryWet(ctx, p.mix);
+  const pre = ctx.createDelay(0.3);
+  const ap1 = ctx.createBiquadFilter(); ap1.type = 'allpass'; ap1.frequency.value = 320; ap1.Q.value = 0.6;
+  const ap2 = ctx.createBiquadFilter(); ap2.type = 'allpass'; ap2.frequency.value = 940; ap2.Q.value = 0.6;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 130; hp.Q.value = -3.01;
+  const fdn = makeFdn(ctx, { lines: 6, base: [0.043, 0.061, 0.079, 0.103, 0.131, 0.167], maxDelay: 1.2 });
+  io.input.connect(pre); pre.connect(ap1); ap1.connect(ap2); ap2.connect(hp); hp.connect(fdn.input);
+  fdn.wet.connect(io.wet);
+  const lfos = [];
+  if (!env?.light) [0.11, 0.17].forEach((rate, i) => {
+    const l = ctx.createOscillator(), g = ctx.createGain();
+    l.type = 'triangle'; l.frequency.value = rate; g.gain.value = 0.00045;
+    l.connect(g); g.connect(fdn.lines[i * 2].dl.delayTime); l.start(); lfos.push(l, g);
+  });
+  const apply = (t = ctx.currentTime) => {
+    sp(pre.delayTime, clamp(p.predelay, 0, 0.25), t, 0.04);
+    fdn.tune({ scale: 0.55 + p.size * 3.4, toneHz: 1800 + p.tone * 5200, rt: 1.6 + p.decay * 13, t });
+  };
+  apply(0);
+  return { input: io.input, output: io.output,
+    set(k, v) { if (k === 'mix') io.setMix(v); else apply(); },
+    dispose() { for (const l of lfos) { try { l.stop?.(); } catch (e) { } } fdn.dispose(); disconnectAll(io.input, io.output, io.dry, io.wet, pre, ap1, ap2, hp, ...lfos); } };
+}
+
+// ---------- Worn Tape: wow + flutter pitch wobble, saturation, hiss and dropouts (wear) ----------
+function makeWornTape(ctx, p, env) {
+  const io = dryWet(ctx, p.mix);
+  const dl = ctx.createDelay(0.08); dl.delayTime.value = 0.014;
+  const sh = ctx.createWaveShaper(); sh.oversample = 'none';
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = -3.01;
+  const dip = ctx.createGain(); dip.gain.value = 1;
+  io.input.connect(dl); dl.connect(sh); sh.connect(lp); lp.connect(dip); dip.connect(io.wet);
+  const wow = ctx.createOscillator(), wowG = ctx.createGain();
+  const flu = ctx.createOscillator(), fluG = ctx.createGain();
+  wow.type = 'sine'; wow.frequency.value = 0.36; flu.type = 'sine'; flu.frequency.value = 7.4;
+  wow.connect(wowG); wowG.connect(dl.delayTime); flu.connect(fluG); fluG.connect(dl.delayTime);
+  wow.start(); flu.start();
+  const hiss = ctx.createBufferSource(); hiss.buffer = noiseBuffer(ctx, 'crackle'); hiss.loop = true;
+  const hhp = ctx.createBiquadFilter(); hhp.type = 'highpass'; hhp.frequency.value = 4600;
+  const hg = ctx.createGain(); hg.gain.value = 0;
+  hiss.connect(hhp); hhp.connect(hg); hg.connect(io.wet); hiss.start(0, 1.7);
+  let seed = 987654321; const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) | 0; return ((seed >>> 9) & 0xffff) / 0xffff; };
+  const scheduleDips = from => {
+    dip.gain.cancelScheduledValues(from);
+    dip.gain.setValueAtTime(1, from);
+    if (p.wear <= 0.03) return;
+    let tt = from + 1.5 + rnd() * 6;
+    const until = from + 180;   // pre-scheduled so offline export hears the same dropouts
+    while (tt < until) {
+      const depth = 1 - (0.14 + rnd() * 0.3) * p.wear, dur = 0.06 + rnd() * 0.2;
+      dip.gain.setTargetAtTime(depth, tt, 0.018);
+      dip.gain.setTargetAtTime(1, tt + dur, 0.03);
+      tt += (2.2 + rnd() * 9) / (0.25 + p.wear);
+    }
+  };
+  const apply = (t = ctx.currentTime) => {
+    sp(wowG.gain, clamp(p.wow, 0, 1) * 0.00085, t, 0.08);
+    sp(fluG.gain, clamp(p.flutter, 0, 1) * 0.00013, t, 0.08);
+    sh.curve = satCurve(ctx, 1.05 + clamp(p.drive, 0, 1) * 2.1);
+    sp(lp.frequency, 11500 - clamp(p.wear, 0, 1) * 5200, t, 0.06);
+    sp(hg.gain, clamp(p.wear, 0, 1) * 0.005, t, 0.08);
+  };
+  apply(0); scheduleDips(ctx.currentTime);
+  return { input: io.input, output: io.output,
+    set(k, v) { if (k === 'mix') io.setMix(v); else { apply(); if (k === 'wear') scheduleDips(ctx.currentTime); } },
+    ap: { wow: { param: wowG.gain, map: v => clamp(v, 0, 1) * 0.00085 } },
+    dispose() { try { wow.stop(); flu.stop(); hiss.stop(); } catch (e) { } disconnectAll(io.input, io.output, io.dry, io.wet, dl, sh, lp, dip, wow, wowG, flu, fluG, hiss, hhp, hg); } };
+}
+
+// ---------- Freeze Verb: FDN reverb whose Freeze toggle holds the tail (input closes, loop sustains) ----------
+function makeFreezeVerb(ctx, p, env) {
+  const io = dryWet(ctx, p.mix);
+  const inG = ctx.createGain(); inG.gain.value = 0.9;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 120; hp.Q.value = -3.01;
+  const fdn = makeFdn(ctx, { lines: 4, base: [0.047, 0.067, 0.089, 0.113] });
+  io.input.connect(inG); inG.connect(hp); hp.connect(fdn.input);
+  fdn.wet.connect(io.wet);
+  const apply = (t = ctx.currentTime) => {
+    const frozen = p.freeze >= 0.5;
+    sp(inG.gain, frozen ? 0 : 0.9, t, 0.045);   // click-free capture: new sound stops entering
+    fdn.tune({ scale: 0.65 + p.size * 2.6, toneHz: (1900 + p.tone * 4600) * (frozen ? 1.25 : 1),
+      rt: frozen ? 240 : 1.5 + p.decay * 9, t, fbCap: frozen ? 0.997 : 0.94 });
+  };
+  apply(0);
+  return { input: io.input, output: io.output,
+    set(k, v) { if (k === 'mix') io.setMix(v); else apply(); },
+    dispose() { fdn.dispose(); disconnectAll(io.input, io.output, io.dry, io.wet, inG, hp); } };
+}
+
+// ---------- Ensemble Chorus: three BBD-style delay voices 120 degrees apart, treble loss = warmth ----------
+function makeEnsemble(ctx, p, env) {
+  const io = dryWet(ctx, 1);
+  const wetG = ctx.createGain();
+  const merge = ctx.createChannelMerger(2);
+  merge.connect(wetG); wetG.connect(io.output);
+  const parts = [0, 1, 2].map(i => {
+    const dl = ctx.createDelay(0.06); dl.delayTime.value = [0.0065, 0.0085, 0.011][i];
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = -3.01;
+    const gL = ctx.createGain(), gR = ctx.createGain();
+    io.input.connect(dl); dl.connect(lp);
+    lp.connect(gL); gL.connect(merge, 0, 0);
+    lp.connect(gR); gR.connect(merge, 0, 1);
+    const phase = i * 2.094;   // 120 degrees
+    const wave = ctx.createPeriodicWave(new Float32Array([0, Math.cos(phase)]), new Float32Array([0, Math.sin(phase)]));
+    const lfo = ctx.createOscillator(); lfo.setPeriodicWave(wave);
+    const lg = ctx.createGain();
+    lfo.connect(lg); lg.connect(dl.delayTime); lfo.start();
+    return { dl, lp, gL, gR, lfo, lg, base: dl.delayTime.value, i };
+  });
+  const apply = (t = ctx.currentTime) => {
+    const mix = clamp(p.mix, 0, 1);
+    sp(io.dry.gain, Math.cos(mix * Math.PI / 2) ** 0.6, t, 0.03);
+    sp(wetG.gain, Math.sin(mix * Math.PI / 2) * 0.9, t, 0.03);
+    for (const q of parts) {
+      sp(q.lfo.frequency, clamp(p.rate, 0.05, 2), t, 0.08);
+      sp(q.lg.gain, clamp(p.depth, 0, 1) * 0.0021, t, 0.08);
+      sp(q.lp.frequency, 8200 - clamp(p.warmth, 0, 1) * 4200, t, 0.05);
+      sp(q.gL.gain, [0.5, 0.24, 0.34][q.i], t, 0.03);
+      sp(q.gR.gain, [0.24, 0.5, 0.34][q.i], t, 0.03);
+    }
+  };
+  apply(0);
+  return { input: io.input, output: io.output, set() { apply(); },
+    ap: { mix: { param: wetG.gain, map: v => Math.sin(clamp(v, 0, 1) * Math.PI / 2) * 0.9 } },
+    dispose() { for (const q of parts) { try { q.lfo.stop(); } catch (e) { } disconnectAll(q.dl, q.lp, q.gL, q.gR, q.lfo, q.lg); } disconnectAll(io.input, io.output, io.dry, io.wet, wetG, merge); } };
+}
+
+// ---------- Warmth: parallel soft-clip saturation, three original curve flavours ----------
+function makeWarmth(ctx, p) {
+  const io = dryWet(ctx, p.mix);
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 70; hp.Q.value = -3.01;
+  const tilt = ctx.createBiquadFilter(); tilt.type = 'highshelf'; tilt.frequency.value = 3200;
+  const driveG = ctx.createGain(), sh = ctx.createWaveShaper(), lp = ctx.createBiquadFilter(), makeup = ctx.createGain();
+  sh.oversample = '2x'; lp.type = 'lowpass'; lp.Q.value = -3.01;
+  io.input.connect(hp); hp.connect(tilt); tilt.connect(driveG); driveG.connect(sh); sh.connect(lp); lp.connect(makeup); makeup.connect(io.wet);
+  const curve = () => {
+    const n = 1025, c = new Float32Array(n), d = clamp(p.drive, 0, 1);
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1)) * 2 - 1;
+      if (p.flavour === 'thick') { const k = 1 + d * 2.2; c[i] = Math.tanh(k * x + 0.14 * x * x) / Math.tanh(k); }
+      else if (p.flavour === 'grit') { const k = 1 + d * 3.4; c[i] = (x * k) / (1 + Math.abs(x * k)) * (1 + 1 / k) / 1.35; }
+      else { const k = 1 + d * 1.8; c[i] = Math.tanh(k * x) / Math.tanh(k); }
+    }
+    return c;
+  };
+  const apply = (t = ctx.currentTime) => {
+    sh.curve = curve();
+    const drive = 1 + clamp(p.drive, 0, 1) * 1.7;
+    sp(driveG.gain, drive, t, 0.04);
+    sp(makeup.gain, 1 / Math.sqrt(drive), t, 0.04);
+    sp(tilt.gain, (clamp(p.tone, 0, 1) - 0.5) * 7, t, 0.04);
+    sp(lp.frequency, 6500 + clamp(p.tone, 0, 1) * 5200, t, 0.04);
+  };
+  apply(0);
+  return { input: io.input, output: io.output,
+    set(k, v) { if (k === 'mix') io.setMix(v); else apply(); },
+    dispose() { disconnectAll(io.input, io.output, io.dry, io.wet, hp, tilt, driveG, sh, lp, makeup); } };
 }

@@ -1,18 +1,19 @@
 // instruments.js - the tape studio's synthesized instruments (Web Audio only, no samples).
 // Each instrument: {id, name, kind, maxVoices, params:[...], macros:[ids], presets:[{id, name, params}], voice(ctx, env, P, midi, vel, t)}
 // A voice: {out, release(t), stop(t), endTime, tick?(until)}. The engine owns scheduling, polyphony and cleanup.
-import { clamp, mtof, rng, wave, noiseBuffer, satCurve, hannCurve, disconnectAll, krate, krateFilter, release as relParam } from './util.js?v=11';
-import { SONGS, songBuffer, songGain } from './songs.js?v=11';
-import { nightBufferIfReady } from './nightrain.js?v=11';
-import { ensureNight } from './assets.js?v=11';
-import { ASIAN } from './asian.js?v=11';
-import { SYNTHS } from './synths.js?v=11';
-import { DRUM_INSTRUMENTS, DRUMS, DRUM_MAP } from './drums.js?v=11';
-import { SAMPLER } from './sampler.js?v=11';
-import { VOCALS } from './vocals.js?v=11';
-import { WORLD_SOUNDS } from './worldsounds.js?v=11';
-import { SOUL_SOUNDS } from './soul.js?v=11';   // [Soul Studio]
-import { DARK_SOUNDS } from './darkambient.js?v=12';   // [Dark Ambient]
+import { clamp, mtof, rng, wave, noiseBuffer, satCurve, hannCurve, disconnectAll, krate, krateFilter, release as relParam } from './util.js?v=14';
+import { SONGS, songBuffer, songGain } from './songs.js?v=14';
+import { nightBufferIfReady } from './nightrain.js?v=14';
+import { ensureNight } from './assets.js?v=14';
+import { ASIAN } from './asian.js?v=14';
+import { SYNTHS } from './synths.js?v=14';
+import { DRUM_INSTRUMENTS, DRUMS, DRUM_MAP } from './drums.js?v=14';
+import { SAMPLER } from './sampler.js?v=14';
+import { VOCALS } from './vocals.js?v=14';
+import { WORLD_SOUNDS } from './worldsounds.js?v=14';
+import { SOUL_SOUNDS } from './soul.js?v=14';   // [Soul Studio]
+import { DARK_SOUNDS } from './darkambient.js?v=14';   // [Dark Ambient]
+import { SOFT_SOUNDS, DARK2_SOUNDS } from './ambientmax.js?v=14';   // [Ambient Max] Soft Ambient + Dark Ambient II
 
 const P = (id, name, min, max, def, extra = {}) => ({ id, name, min, max, default: def, unit: '', ...extra });
 const ENUM = (id, name, options, def) => ({ id, name, min: 0, max: options.length - 1, default: def, unit: '', type: 'enum', options });
@@ -484,6 +485,12 @@ for (const d of SOUL_SOUNDS) { d.region = d.region || 'Soul'; if (!INSTRUMENT_MA
 // choir, rusted bell, sub pulse, slow sway pad, dark sub, hollow vox, breath reed, VHS keys) - all synthesis.
 for (const d of DARK_SOUNDS) { d.region = d.region || 'Dark Ambient'; if (!INSTRUMENT_MAP[d.id]) { INSTRUMENTS.push(d); INSTRUMENT_MAP[d.id] = d; } }
 
+// [Ambient Max] Dec 28, 2026: the Soft Ambient family (12) + ten more Dark Ambient instruments,
+// from the plug-in sound-type research - all synthesis, original names. Registered like every pack;
+// 'Soft Ambient' must also exist in ui/state.js INST_REGIONS or the pickers cannot see the family.
+for (const d of SOFT_SOUNDS) { d.region = d.region || 'Soft Ambient'; if (!INSTRUMENT_MAP[d.id]) { INSTRUMENTS.push(d); INSTRUMENT_MAP[d.id] = d; } }
+for (const d of DARK2_SOUNDS) { d.region = d.region || 'Dark Ambient'; if (!INSTRUMENT_MAP[d.id]) { INSTRUMENTS.push(d); INSTRUMENT_MAP[d.id] = d; } }
+
 // [Soul Studio] THE LIBRARY, BY FAMILY. The Worlds are gone: every sound that used to live inside a world is now
 // simply an instrument in this library, and the library is organised the way Nicolas feels about the sounds -
 // the expressive Soul family first (the instruments that can make you cry), then keys, pads, bells, strings,
@@ -493,7 +500,9 @@ for (const d of DARK_SOUNDS) { d.region = d.region || 'Dark Ambient'; if (!INSTR
 // keeps the region it was registered with, so a future pack can never silently vanish from the pickers.
 export const LIBRARY_FAMILIES = [
   ['Soul',            ['snowpiano', 'felt', 'strings', 'musicbox', 'tapepad']],
-  ['Dark Ambient',    ['abyssdrone', 'voidpad', 'ghostchoir', 'rustedbell', 'subpulse', 'swaypad', 'darksub', 'darkvox', 'reedlead', 'vhskeys']],
+  ['Soft Ambient',    ['nightfelt', 'dawnstrings', 'glasscelesta', 'warmpoly', 'halopad', 'breathchoir', 'dropletpluck', 'softsub', 'dustytine', 'graindrift', 'solocello', 'airbed']],
+  ['Dark Ambient',    ['abyssdrone', 'voidpad', 'ghostchoir', 'rustedbell', 'subpulse', 'swaypad', 'darksub', 'darkvox', 'reedlead', 'vhskeys',
+                       'bowedplate', 'cavernorgan', 'ashdust', 'frozenpad', 'scrapedstrings', 'machinehum', 'whalesong', 'abyssbraam', 'drownedbells', 'reverseswell']],
   ['Piano & Keys',    ['dustkeys', 'fmkeys']],
   ['Pads & Air',      ['supersaw', 'analog', 'voxpad', 'abysspad', 'lead']],
   ['Bells & Glass',   ['glasskeys', 'droplet', 'templebells', 'windchimes']],
