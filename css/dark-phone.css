@@ -68,3 +68,40 @@ html.phone-mode .pconly { display: none !important; }
 
 /* desktop: the Dark Ambient family reads first-class in the library picker */
 .inst-group .label { letter-spacing: .14em; }
+
+/* [Ambient Max] five thumb tabs, Piano tab, Sounds tab */
+.phone .seg5 { grid-template-columns: repeat(5, 1fr); }
+.phone .seg5 .key { font-size: 12px; padding: 0 2px; }
+.phone .piano-wrap { margin-top: 10px; }
+.phone .piano-inner { height: 218px; }
+.phone .pkey.white { height: 218px; }
+.phone .pkey.black { height: 136px; }
+.ph-piano-ctl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.ph-piano-ctl .key { min-height: 54px; font-size: 13px; justify-content: center; padding: 0 4px; }
+.ph-piano-ctl .key[aria-pressed="true"] {
+  background: linear-gradient(var(--key-lit-top), var(--key-lit-bot));
+  color: var(--key-lit-ink); box-shadow: var(--key-lit-shadow);
+}
+#ph-rec.recording { background: linear-gradient(#8c2f26, #6e231c); color: #ffd9d2; }
+.ph-sound-tools { display: flex; gap: 8px; margin: 4px 0 2px; }
+.ph-sound-tools input { flex: 1; min-width: 0; height: 52px; font-size: 15px; }
+.ph-sound-tools .key { min-width: 54px; min-height: 52px; font-size: 18px; justify-content: center; }
+.ph-sound-tools .key[aria-pressed="true"] {
+  background: linear-gradient(var(--key-lit-top), var(--key-lit-bot)); color: var(--key-lit-ink);
+}
+.ph-family { margin: 14px 0 2px; font: 700 13px/1 var(--f-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+.ph-card-cell { position: relative; display: flex; }
+.ph-card-cell .ph-dark-card { flex: 1; padding-right: 34px; }
+.ph-star { position: absolute; top: 4px; right: 4px; border: 0; background: transparent; color: var(--ink-4);
+  font-size: 19px; line-height: 1; padding: 8px; cursor: pointer; z-index: 1; }
+.ph-star.on { color: var(--saffron, #e8a33d); }
+/* Make: held-note duration + chromatic rows */
+.ph-roll .ph-cell.held { background: color-mix(in srgb, var(--c, var(--signal)) 42%, transparent); }
+.ph-roll .ph-rowlab.chroma { color: var(--saffron, #e8a33d); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--saffron, #e8a33d) 55%, transparent); }
+/* [Ambient Max] phone overflow guards: grids/cards may shrink below content size */
+.phone .ph-dark-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.phone .ph-card-cell, .phone .ph-dark-card { min-width: 0; }
+.phone .ph-dark-card strong, .phone .ph-dark-card span { overflow-wrap: anywhere; }
+.phone > div, .phone .piano-wrap { min-width: 0; max-width: 100%; }
+.phone .ph-dark-card strong, .phone .ph-dark-card span { white-space: normal; }
+#ph-dark-pane, #ph-piano-pane, #ph-sound-sections { min-width: 0; max-width: 100%; }
