@@ -1,4 +1,8 @@
+<meta charset="utf-8">
 <title>Slowreel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14171c">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&display=swap">
@@ -9,6 +13,7 @@
 <link rel="stylesheet" href="css/worlds.css?v=11">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦊</text></svg>">
 <link rel="stylesheet" href="css/phone-export.css?v=11">
+<link rel="stylesheet" href="css/dark-phone.css?v=12">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -46,7 +51,7 @@
   <header class="deck" aria-label="Deck">
     <div class="module brand">
       <div class="brand-name"><svg aria-hidden="true"><use href="#i-fox"/></svg>Slowreel</div>
-      <div class="brand-model">SR-8 soul tape studio<span>for Nicofoxheart</span></div>
+      <div class="brand-model">SR-8 soul tape studio · dark ambient<span>for Nicofoxheart</span></div>
     </div>
 
     <div class="module transport" role="group" aria-label="Transport">
@@ -170,7 +175,7 @@
 <section class="phone" id="phone" aria-label="Slowreel pocket">
   <div class="ph-head">
     <div class="brand-name"><svg aria-hidden="true" width="22" height="22"><use href="#i-fox"/></svg>Slowreel</div>
-    <div class="label">Pocket mode<br>for Nicofoxheart</div>
+    <div class="label">Pocket studio<br>for Nicofoxheart</div>
   </div>
   <div class="module ph-window">
     <div class="glass">
@@ -184,13 +189,42 @@
     <button class="key dark" id="ph-play" aria-label="Play" aria-pressed="false"><span class="led"></span><svg><use href="#i-play"/></svg></button>
     <button class="key" id="ph-stop" aria-label="Stop"><svg><use href="#i-stop"/></svg></button>
   </div>
-  <div class="seg" role="tablist" aria-label="Mode">
+  <div class="seg seg4" role="tablist" aria-label="Mode">
     <button class="key" role="tab" id="ph-listen" aria-selected="true">Listen</button>
-    <button class="key" role="tab" id="ph-pads-tab" aria-selected="false">Play pads</button>
+    <button class="key" role="tab" id="ph-pads-tab" aria-selected="false">Pads</button>
+    <button class="key" role="tab" id="ph-make-tab" aria-selected="false">Make</button>
+    <button class="key" role="tab" id="ph-dark-tab" aria-selected="false">Dark</button>
   </div>
   <div id="ph-listen-pane">
     <ul class="ph-tracks" id="ph-tracks"></ul>
-    <p class="ph-note">Open Slowreel on a computer to arrange and edit.</p>
+    <p class="ph-note" id="ph-save-note">Your tape saves on this phone automatically.</p>
+    <div class="ph-row2">
+      <button class="key ph-big" id="ph-audio" type="button">Your tapes</button>
+      <button class="key ph-big" id="ph-video" type="button">Make a music video</button>
+    </div>
+  </div>
+  <div id="ph-make-pane" hidden>
+    <div class="pad-ctl">
+      <select class="sel" id="ph-make-track" aria-label="Track to edit"></select>
+      <button class="key" id="ph-roll-dn" aria-label="Notes lower">-</button>
+      <span class="mono" id="ph-roll-oct" aria-live="polite">Oct 3</span>
+      <button class="key" id="ph-roll-up" aria-label="Notes higher">+</button>
+    </div>
+    <div class="seg seg4 ph-len" role="group" aria-label="Note length in beats">
+      <button class="key" data-len="1" aria-pressed="false">1 beat</button>
+      <button class="key" data-len="2" aria-pressed="false">2</button>
+      <button class="key" data-len="4" aria-pressed="true">4 · long</button>
+      <button class="key" data-len="8" aria-pressed="false">8 · drone</button>
+    </div>
+    <div class="ph-roll-wrap" id="ph-roll-wrap"><div class="ph-roll" id="ph-roll" aria-label="Thumb piano roll: tap a cell to place or remove a note"></div></div>
+    <p class="ph-note">Tap a cell to place a note, tap it again to take it out. Every row is in key. Press play and build while it loops in your head.</p>
+    <button class="key ph-big" id="ph-loop" type="button" aria-pressed="false">Loop first 4 bars</button>
+  </div>
+  <div id="ph-dark-pane" hidden>
+    <p class="ph-note ph-left">Dark Ambient pack — ten new instruments, all synthesized. Tap one to add it as a track and hear it. Nothing is pre-composed: you place every note.</p>
+    <div class="ph-dark-grid" id="ph-dark-grid"></div>
+    <button class="key ph-big signal" id="ph-dark-tape" type="button">New dark tape (A minor, 62 BPM)</button>
+    <p class="ph-note">Starts a fresh tape with Abyss Drone, Void Pad and Ghost Choir tracks, empty and ready. Your current tape stays saved.</p>
   </div>
   <div id="ph-pads-pane" hidden>
     <div class="pad-ctl">
@@ -231,4 +265,4 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
-<script type="module" src="js/ui/app.js?v=12"></script>
+<script type="module" src="js/ui/app.js?v=13"></script>
