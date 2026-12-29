@@ -97,7 +97,7 @@ const felt = {
     const w = wave(ctx, 'piano', [1, 0.55, 0.3, 0.18, 0.1, 0.07, 0.045, 0.03, 0.02, 0.012]);
     const A = v.osc(w, f, t), B = v.osc(w, f, t); A.detune.value = hd; B.detune.value = 2 + p.detune * 5 + hd;
     // filter: hammer brightness that settles into felt darkness (created at its first value: k-rate reads the block start)
-    const top = clamp(f * (1.8 + (1 - p.felt) * 9 * (0.4 + vel)), 300, 9000) * cMul, rest = clamp(f * (1.1 + (1 - p.felt) * 2.2), 200, 5000) * cMul;
+    const top = clamp(f * (2.2 + (1 - p.felt) * 10 * (0.4 + vel)), 350, 9500) * cMul, rest = clamp(f * (1.5 + (1 - p.felt) * 3.2), 240, 5600) * cMul;   // [Redesign] rest was ~1.9f: all blanket
     const lp = v.filter('lowpass', top, 0.6), amp = v.gain(0); v.amps.push(amp.gain);
     const mixB = v.gain(0.45); A.connect(lp); B.connect(mixB); mixB.connect(lp); lp.connect(amp); amp.connect(v.out);
     lp.frequency.setValueAtTime(top, t); lp.frequency.setTargetAtTime(rest, t + 0.01, 0.12 + p.felt * 0.25);
@@ -116,7 +116,7 @@ const felt = {
     if (p.hammer > 0.01) {
       const n = v.noise('white', t), bp = v.filter('bandpass', clamp(f * 1.5, 250, 2600), 1.1), hg = v.gain(0);
       n.connect(bp); bp.connect(hg); hg.connect(v.out);
-      hg.gain.setValueAtTime(0, t); hg.gain.linearRampToValueAtTime(p.hammer * a * 0.22 * p.level, t + 0.002); hg.gain.setTargetAtTime(0, t + 0.002, 0.012);
+      hg.gain.setValueAtTime(0, t); hg.gain.linearRampToValueAtTime(p.hammer * a * 0.17 * p.level, t + 0.002); hg.gain.setTargetAtTime(0, t + 0.002, 0.012);
       v.amps.push(hg.gain);
       v.stereo(); v.transient(n, t + 0.002 + 0.012 * 12);
     }
@@ -145,7 +145,7 @@ const musicbox = {
     const f = mtof(midi) * Math.pow(2, rand(-1, 1) * p.mechanism * 8 / 1200);  // imperfect comb tuning
     const amp = v.gain(0); v.amps.push(amp.gain); amp.connect(v.out);
     const ring = (0.35 + p.ring * 2.4) * ks;
-    const parts = [[1, 1, 1], [p.ratio2, 0.22 + p.shine * 0.15, 0.6], [p.ratio3, p.shine * 0.32, 0.22]];
+    const parts = [[1, 1, 1], [p.ratio2, 0.26 + p.shine * 0.2, 0.6], [p.ratio3, p.shine * 0.45, 0.22]];   // [Redesign] a little more comb sparkle
     const oscs = [];
     for (const [r, lv, dk] of parts) {
       if (f * r > 16000 || lv < 0.005) continue;
@@ -190,7 +190,7 @@ const strings = {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
     const n = p.solo >= 0.5 ? 1 : 3, spread = 3 + p.ensemble * 13;
     const oscs = [];
-    const lp = v.filter('lowpass', 400, 0.6), shelf = v.filter('highshelf', 3200, 0.7); shelf.gain.value = -9;
+    const lp = v.filter('lowpass', 400, 0.6), shelf = v.filter('highshelf', 3200, 0.7); shelf.gain.value = -4.5;   // [Redesign] was -9 dB: strings under a duvet
     const body = v.filter('peaking', 420, 1.2); body.gain.value = p.solo >= 0.5 ? 4 : 2;
     const amp = v.gain(0); v.amps.push(amp.gain);
     for (let i = 0; i < n; i++) {
@@ -200,7 +200,7 @@ const strings = {
     }
     if (p.glass >= 0.5) { const s = v.osc('sine', f * 2, t), g = v.gain(0.35); s.connect(g); g.connect(lp); oscs.push(s); }
     lp.connect(body); body.connect(shelf); shelf.connect(amp); amp.connect(v.out);
-    const at = 0.06 + p.bow * p.bow * 2.6, cut = clamp(f * (1.6 + p.bright * 6) + 250, 300, 8000);
+    const at = 0.05 + p.bow * p.bow * 1.9, cut = clamp(f * (1.9 + p.bright * 7.5) + 350, 350, 9000);
     lp.frequency.value = cut * 0.45; lp.frequency.setValueAtTime(cut * 0.45, t); lp.frequency.setTargetAtTime(cut, t, at * 0.6 + 0.02);
     const pk = a * 0.14 * p.level;
     amp.gain.setValueAtTime(0, t); amp.gain.setTargetAtTime(pk, t, at / 2.2 + 0.005);
@@ -212,7 +212,7 @@ const strings = {
     // bow hair noise
     const nz = v.noise('white', t), bp = v.filter('bandpass', clamp(f * 3, 600, 6000), 1.8), ng = v.gain(0);
     nz.connect(bp); bp.connect(ng); ng.connect(amp);
-    ng.gain.value = (0.06 + p.bright * 0.12) * (p.glass >= 0.5 ? 0.3 : 1);
+    ng.gain.value = (0.08 + p.bright * 0.16) * (p.glass >= 0.5 ? 0.3 : 1);
     v.wobble(oscs, 3, t);
     v.rel = 0.35 + p.bow * 1.8;
     return v;
@@ -235,7 +235,7 @@ const tapepad = {
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
     const amp = v.gain(0); v.amps.push(amp.gain);
-    const warmLp = v.filter('lowpass', clamp(6500 * Math.pow(0.18, p.warmth), 700, 9000), 0.5);
+    const warmLp = v.filter('lowpass', clamp(8500 * Math.pow(0.22, p.warmth), 800, 10000), 0.5);
     warmLp.connect(amp); amp.connect(v.out);
     const oscs = [];
     if (p.voice === 'flute') {
@@ -249,11 +249,11 @@ const tapepad = {
       const s1 = v.osc('sawtooth', f, t), s2 = v.osc('sawtooth', f, t); s1.detune.value = -7; s2.detune.value = 7;
       const sum = v.gain(0.5); s1.connect(sum); s2.connect(sum); oscs.push(s1, s2);
       for (const [fq, q, lv] of [[460, 3.2, 0.75], [880, 4, 0.55], [2700, 6, 0.28]]) {
-        const bp = v.filter('bandpass', fq, q), g = v.gain(lv * 2.2); sum.connect(bp); bp.connect(g); g.connect(warmLp);
+        const bp = v.filter('bandpass', fq, q), g = v.gain(lv * 2.7); sum.connect(bp); bp.connect(g); g.connect(warmLp);
       }
     }
     if (p.air > 0.01) {    // breath
-      const n = v.noise('pink', t), bp = v.filter('bandpass', clamp(f * 2.5, 800, 5000), 0.9), g = v.gain(p.air * 0.2);
+      const n = v.noise('pink', t), bp = v.filter('bandpass', clamp(f * 2.5, 800, 5000), 0.9), g = v.gain(p.air * 0.3);
       n.connect(bp); bp.connect(g); g.connect(warmLp);
     }
     const at = 0.12 + p.swell * 2.4, pk = a * 0.16 * p.level;
@@ -279,9 +279,9 @@ const drone = {
     const amp = v.gain(0); v.amps.push(amp.gain);
     const hp = v.filter('highpass', 32, 0.7);
     const sine = v.osc('sine', f, t), sg = v.gain(p.body * 0.9); sine.connect(sg); sg.connect(hp);
-    const tri = v.osc('triangle', f * 2, t), tg = v.gain(0.12 + p.body * 0.1); tri.connect(tg); tg.connect(hp);
+    const tri = v.osc('triangle', f * 2, t), tg = v.gain(0.18 + p.body * 0.14); tri.connect(tg); tg.connect(hp);   // [Redesign] harmonic weight so the drone reads on a phone
     const r1 = v.osc('sawtooth', f, t), r2 = v.osc('sawtooth', f * 2, t); r2.detune.value = 4;
-    const rg = v.gain(p.reed * 0.55), lp = v.filter('lowpass', 250 + p.reed * 1300, 0.9);
+    const rg = v.gain(p.reed * 0.55), lp = v.filter('lowpass', 350 + p.reed * 1700, 0.9);
     r1.connect(rg); const r2g = v.gain(0.4); r2.connect(r2g); r2g.connect(rg); rg.connect(lp);
     const sh = v.node(ctx.createWaveShaper()); sh.curve = satCurve(ctx, 1 + p.grit * 3); lp.connect(sh); sh.connect(hp);
     // motion: slow filter breathing + bellows tremolo
@@ -314,7 +314,7 @@ const pluck = {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel), ks = keyScale(midi, 20);
     const w = p.wave === 'koto' ? wave(ctx, 'koto', [1, 0.15, 0.5, 0.1, 0.32, 0.08, 0.2, 0.05, 0.12])
       : p.wave === 'harp' ? 'triangle' : wave(ctx, 'nylon', [1, 0.45, 0.28, 0.2, 0.12, 0.09, 0.06, 0.04]);
-    const o = v.osc(w, f, t), lp = v.filter('lowpass', f * 8, 0.7 + p.body * 5), amp = v.gain(0); v.amps.push(amp.gain);
+    const o = v.osc(w, f, t), lp = v.filter('lowpass', f * 8, 0.7 + p.body * 3), amp = v.gain(0); v.amps.push(amp.gain);   // [Redesign] Q was up to 5.7: honky peak
     o.connect(lp); lp.connect(amp); amp.connect(v.out);
     if (p.bend > 0.01) { o.detune.value = p.bend * 45; o.detune.setValueAtTime(p.bend * 45, t); o.detune.setTargetAtTime(0, t + 0.005, 0.05); }
     const top = clamp(f * (2 + p.bright * 14 * (0.5 + vel)), 300, 10000);
@@ -371,21 +371,21 @@ const texture = {
       const c = v.noise('crackle', t), hp = v.filter('highpass', 600 + p.tone * 1500, 0.6), lp = v.filter('lowpass', 5000 + p.tone * 6000, 0.5);
       const cg = v.gain(0.3 + p.density * 1.0); c.connect(hp); hp.connect(lp); lp.connect(cg); cg.connect(mod);
       const bed = v.noise('pink', t), bl = v.filter('bandpass', 1800, 0.5), bg = v.gain(0.04); bed.connect(bl); bl.connect(bg); bg.connect(mod);
-      c.playbackRate.value = 0.6 + p.density * 0.9; lvl = 0.3;
+      c.playbackRate.value = 0.6 + p.density * 0.9; lvl = 0.42;
     } else if (p.noise === 'wind') {
       const n = v.noise('white', t), bp = v.filter('bandpass', (350 + p.tone * 1500) * pf, 3 + p.density * 5), bp2 = v.filter('bandpass', (900 + p.tone * 2500) * pf, 6);
       const g2 = v.gain(0.4); n.connect(bp); n.connect(bp2); bp2.connect(g2); bp.connect(mod); g2.connect(mod);
-      lfo(0.07, 900 * p.motion, bp.detune); lfo(0.11, 700 * p.motion, bp2.detune); lfo(0.05, 0.45 * p.motion, mod.gain); lvl = 0.26;
+      lfo(0.07, 900 * p.motion, bp.detune); lfo(0.11, 700 * p.motion, bp2.detune); lfo(0.05, 0.45 * p.motion, mod.gain); lvl = 0.36;
     } else if (p.noise === 'ocean') {
       const n = v.noise('pink', t), lp = v.filter('lowpass', (350 + p.tone * 1600) * pf, 0.6), hp = v.filter('highpass', 90, 0.6);
-      n.connect(lp); lp.connect(hp); hp.connect(mod); lfo(0.075, 0.6 * p.motion, mod.gain); lfo(0.075, 700 * p.motion, lp.detune); lvl = 0.11;
+      n.connect(lp); lp.connect(hp); hp.connect(mod); lfo(0.075, 0.6 * p.motion, mod.gain); lfo(0.075, 700 * p.motion, lp.detune); lvl = 0.17;
     } else if (p.noise === 'room') {
       const n = v.noise('brown', t), lp = v.filter('lowpass', (200 + p.tone * 700) * pf, 0.7), hp = v.filter('highpass', 50, 0.7);
       n.connect(lp); lp.connect(hp); hp.connect(mod); lfo(0.09, 0.2 * p.motion, mod.gain);
-      const hum = v.osc('sine', 50 * 2, t), hg = v.gain(0.004 * p.density); hum.connect(hg); hg.connect(mod); lvl = 0.12;
+      const hum = v.osc('sine', 50 * 2, t), hg = v.gain(0.004 * p.density); hum.connect(hg); hg.connect(mod); lvl = 0.18;
     } else {   // cassette hiss
       const n = v.noise('pink', t), bp = v.filter('bandpass', (2200 + p.tone * 5000) * pf, 0.35), sh = v.filter('highshelf', 8000, 0.7); sh.gain.value = -6;
-      n.connect(bp); bp.connect(sh); sh.connect(mod); lfo(0.13, 0.12 * p.motion, mod.gain); lvl = 0.05 + p.density * 0.04;
+      n.connect(bp); bp.connect(sh); sh.connect(mod); lfo(0.13, 0.12 * p.motion, mod.gain); lvl = 0.08 + p.density * 0.06;
     }
     amp.gain.setValueAtTime(0, t); amp.gain.setTargetAtTime(a * lvl * p.level, t, 0.6);
     v.rel = 4.5;   // weather fades away slowly
@@ -520,6 +520,41 @@ export const LIBRARY_FAMILIES = [
   for (const d of INSTRUMENTS) if (famOf.has(d.id)) d.region = famOf.get(d.id);
   INSTRUMENTS.sort((a, b) => (ordOf.get(a.id) ?? 9000 + before.get(a.id)) - (ordOf.get(b.id) ?? 9000 + before.get(b.id)));
 }
+
+// [Redesign 2026-12-29] Per-instrument output trims (dB), measured: 4-note chord (45/52/57/64, vel ~0.75,
+// first preset, track 0 dB, sends 0) loudest-400ms RMS spanned -51.8 (Canopy) to -15.2 (808) - a 36 dB
+// spread, pads 10-13 dB under the piano before faders even moved. Trims land every family in a musical
+// pocket at the same fader: keys ~-11, pads/strings/choirs/bass ~-14, bells/plucks/leads ~-13.5,
+// textures/granular ~-19..-22 (present, not carrying), with chord peaks kept under ~-2.5 dBFS.
+// Applied at the voice output so presets, macros and stored tapes keep their meaning; Auto-mix TRIM in
+// js/ui/automix.js must go to zero or it double-compensates (coordinator note in the redesign report).
+const OUTPUT_TRIM_DB = {
+  snowpiano: -1.5, felt: -1, strings: 2, musicbox: -2, tapepad: 8,
+  nightfelt: -2.5, dawnstrings: 5.5, glasscelesta: 3.5, warmpoly: 5.5, halopad: 1, breathchoir: 6,
+  dropletpluck: 2.5, softsub: 2, dustytine: 5, graindrift: 9.5, solocello: 1.5, airbed: 14.5,
+  abyssdrone: -3, voidpad: 6, ghostchoir: 8.5, rustedbell: -1, subpulse: 5, swaypad: 5, darksub: -2,
+  darkvox: 7, reedlead: 3.5, vhskeys: 3,
+  bowedplate: 6, cavernorgan: -4, ashdust: 16, frozenpad: 2.5, scrapedstrings: 11, machinehum: -4,
+  whalesong: 4.5, abyssbraam: 3.5, drownedbells: 2.5, reverseswell: 4,
+  dustkeys: -2, fmkeys: 5, supersaw: 4, analog: 9.5, voxpad: 1, abysspad: 2, lead: 8.5,
+  glasskeys: 0, droplet: 3, templebells: 1.5, windchimes: 2.5, pluck: 3, synthpluck: 15.5,
+  synthbass: 9.5, bass808: -8.5, drone: 3.5, voiddrone: -3.5,
+  texture: -2.5, canopy: 21, cloud: 4.5, drums: 1.5, chop: 9,
+  gayageum: 4, haegeum: 10.5, daegeum: 8.5, janggu: 10.5, guzheng: 6.5, erhu: 10, dizi: 10, pipa: 10.5,
+  koto: 9.5, shakuhachi: 7, shamisen: 13, taiko: -2.5,
+  femchoir: 4, solovoice: 8.5, angelpad: 6.5, breathvox: 3.5, vocalchops: 6,
+};
+for (const d of INSTRUMENTS) {
+  const trimDb = OUTPUT_TRIM_DB[d.id];
+  if (!trimDb) continue;
+  const origVoice = d.voice.bind(d), g = Math.pow(10, trimDb / 20);
+  d.voice = (ctx, env, p, midi, vel, t) => {
+    const v = origVoice(ctx, env, p, midi, vel, t);
+    if (v && v.out && v.out.gain) v.out.gain.value *= g;
+    return v;
+  };
+}
+export { OUTPUT_TRIM_DB };
 
 /** Full parameter values for an instrument: defaults <- preset <- overrides. */
 export function resolveParams(id, presetId, overrides = {}) {

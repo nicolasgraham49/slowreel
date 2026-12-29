@@ -10,7 +10,8 @@
 // granular voices only melt a synthesized chord / metal buffer made in code below.
 // Same definition format as darkambient.js / soul.js. Integrator: instruments.js registers
 // SOFT_SOUNDS as family "Soft Ambient" and DARK2_SOUNDS into "Dark Ambient".
-// Levels are deliberately quiet (peak amp ~0.10-0.22 at vel 0.8) for his -15 LUFS pocket.
+// Levels were deliberately quiet (peak amp ~0.10-0.22); [Redesign 2026-12-29] balance now comes from
+// per-instrument trims in instruments.js + the master chain in engine.js - see OUTPUT_TRIM_DB.
 // Phone-safe: per-voice node counts kept near Dark Ambient's, maxVoices conservative, every LFO goes
 // through v.lfo (Light mode switches them off), grain concurrency capped well under the mobile danger zone.
 import { clamp, mtof, rng, noiseBuffer, satCurve, cached, disconnectAll, release as relParam } from './util.js?v=14';
@@ -190,16 +191,16 @@ const nightfelt = {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
     const amp = decayAmp(v, t, a * 0.24 * p.level, 0.006, 1.6 + p.ring * 2.2, 0.16);
     const bright = 0.45 + vel * 0.9;
-    const lp = v.filter('lowpass', clamp((2600 - p.felt * 1500) * bright, 500, 5200), 0.5); lp.connect(amp);
-    lp.frequency.setTargetAtTime(clamp((1100 - p.felt * 500) * bright, 320, 2400), t + 0.05, 0.55);
+    const lp = v.filter('lowpass', clamp((3500 - p.felt * 1750) * bright, 600, 6200), 0.5); lp.connect(amp);
+    lp.frequency.setTargetAtTime(clamp((1550 - p.felt * 680) * bright, 380, 3000), t + 0.05, 0.55);   // [Redesign] was 2600/1100: muffled
     const B = midi < 55 ? 0.0002 : 0.00005, tau1 = clamp(3.6 - (midi - 48) * 0.045, 1.1, 4) * (0.55 + p.ring * 0.8);
-    [[1, 1], [2, 0.45], [3, 0.22], [4, 0.1], [5, 0.04]].forEach(([n, g]) => {
+    [[1, 1], [2, 0.5], [3, 0.3], [4, 0.16], [5, 0.07]].forEach(([n, g]) => {
       const fn = n * f * Math.sqrt(1 + B * n * n);
       if (fn < 12000) partial(v, t, fn, g * (1 - p.felt * 0.25 * (n - 1) / 4), tau1 / (1 + 0.6 * (n - 1)), lp, 0.1);
     });
     const tri = v.osc('triangle', f, t), tg = v.gain(0.16 + p.warmth * 0.14), tlp = v.filter('lowpass', 900, 0.5);
     tri.connect(tg); tg.connect(tlp); tlp.connect(lp);
-    noiseHit(v, t, { freq: 240, q: 0.9, dur: 0.035, gain: 0.05 * p.thump * (0.4 + vel), dest: amp });
+    noiseHit(v, t, { freq: 330, q: 0.9, dur: 0.035, gain: 0.04 * p.thump * (0.4 + vel), dest: amp });
     v.rel = 0.9 + p.ring * 0.7;
     return v;
   },
@@ -218,11 +219,11 @@ const dawnstrings = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const atk = 0.5 + p.swell * 3.6;
+    const atk = 0.35 + p.swell * 2.6;   // [Redesign] was up to 4.1 s: felt unresponsive
     const amp = swellAmp(v, t, a * 0.2 * p.level, atk);
     const lp = v.filter('lowpass', 520, 0.6); lp.connect(amp);
     lp.frequency.setValueAtTime(520, t);
-    lp.frequency.setTargetAtTime(1250 + (1 - p.float) * 1100, t, Math.max(0.1, atk / 2.2));
+    lp.frequency.setTargetAtTime(1750 + (1 - p.float) * 1400, t, Math.max(0.1, atk / 2.2));
     const sawG = v.gain(0.5 * (1 - p.float * 0.72)); sawG.connect(lp);
     const spread = 4 + p.width * 8;
     for (let i = 0; i < 6; i++) {
@@ -237,7 +238,7 @@ const dawnstrings = {
     const s1 = v.osc('sine', f, t), s2 = v.osc('sine', f * 2, t), g2 = v.gain(0.42);
     s1.connect(fl); s2.connect(g2); g2.connect(fl);
     v.lateVibrato(4.9, 4, s1.detune, t, 1.6);
-    noiseBed(v, t, { freq: 1650, q: 0.8, gain: 0.008 + p.bow * 0.03, dest: amp, atk });
+    noiseBed(v, t, { freq: 1900, q: 0.8, gain: 0.01 + p.bow * 0.042, dest: amp, atk });
     v.lfo(0.07, 0.012, amp.gain, t);
     v.rel = 2.6 + p.swell * 1.6;
     return v;
@@ -258,14 +259,14 @@ const glasscelesta = {
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
     const amp = decayAmp(v, t, a * 0.17 * p.level, 0.003, 1.1 + p.ring * 2, 0.02);
-    const lp = v.filter('lowpass', 9500 - p.soft * 5200, 0.4); lp.connect(amp);
+    const lp = v.filter('lowpass', 11000 - p.soft * 4400, 0.4); lp.connect(amp);
     const ratio = 3.01 + p.box * 2.41;
     const car = v.osc('sine', f, t), mod = v.osc('sine', f * ratio, t), mg = v.gain(0);
     const idx = (0.7 + p.shine * 2.4) * (0.5 + vel * 0.7);
     mg.gain.setValueAtTime(f * idx, t); mg.gain.setTargetAtTime(f * 0.08, t, 0.22);
     mod.connect(mg); mg.connect(car.frequency);
     const cg = v.gain(0.72); car.connect(cg); cg.connect(lp);
-    [[2.76, 0.3, 1.5], [5.4, 0.11, 0.65], [8.93, 0.035, 0.28]].forEach(([r, g, tau]) => {
+    [[2.76, 0.38, 1.5], [5.4, 0.16, 0.65], [8.93, 0.05, 0.28]].forEach(([r, g, tau]) => {
       if (f * r < 14000) partial(v, t, f * r, g * (0.5 + p.shine), tau * (0.5 + p.ring), lp);
     });
     if (p.box > 0.08) noiseHit(v, t, { type: 'highpass', freq: 3200, q: 0.7, dur: 0.012, gain: 0.02 * p.box, dest: amp });
@@ -289,7 +290,7 @@ const warmpoly = {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
     const amp = swellAmp(v, t, a * 0.2 * p.level, 0.5 + p.swell * 1.8);
     const sh = v.node(ctx.createWaveShaper()); sh.curve = satCurve(ctx, 1.15 + p.warmth * 0.9); sh.connect(amp);
-    const fc = clamp((620 + p.glow * 1250) * Math.pow(1.3, (midi - 60) / 12), 300, 3400);
+    const fc = clamp((780 + p.glow * 1650) * Math.pow(1.3, (midi - 60) / 12), 350, 4200);
     const lp2 = v.filter('lowpass', fc * 1.5, 0.7); lp2.connect(sh);
     const lp1 = v.filter('lowpass', fc, 0.9); lp1.connect(lp2);
     v.lfo(rand(0.03, 0.07), 240 + p.drift * 320, lp1.detune, t);
@@ -301,7 +302,7 @@ const warmpoly = {
     });
     const sq = v.osc('square', f, t), sg = v.gain(0.1), slp = v.filter('lowpass', 1150, 0.5);
     sq.connect(sg); sg.connect(slp); slp.connect(lp1);
-    if (midi < 62) { const sub = v.osc('sine', f / 2, t), ug = v.gain(0.22); sub.connect(ug); ug.connect(amp); }
+    if (midi < 62) { const sub = v.osc('sine', f / 2, t), ug = v.gain(0.16); sub.connect(ug); ug.connect(amp); }
     v.rel = 2.4;
     return v;
   },
@@ -320,8 +321,8 @@ const halopad = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const amp = swellAmp(v, t, a * 0.19 * p.level, 1 + p.swell * 3.4);
-    const lp = v.filter('lowpass', 2400 - p.warmth * 1300, 0.5); lp.connect(amp);
+    const amp = swellAmp(v, t, a * 0.19 * p.level, 0.7 + p.swell * 2.6);
+    const lp = v.filter('lowpass', 3100 - p.warmth * 1450, 0.5); lp.connect(amp);
     // body layer: additive partials crossfading at incommensurate rates
     [[1, 0.62, 0.043], [2, 0.3, 0.071], [3, 0.16, 0.029]].forEach(([r, g, rate]) => {
       const o = v.osc(r === 1 ? 'triangle' : 'sine', f * r, t), gn = v.gain(g);
@@ -333,7 +334,7 @@ const halopad = {
     saw.connect(bp); bp.connect(bg); bg.connect(amp);
     v.lfo(0.029, 900 * p.evolve, bp.detune, t, 'triangle');
     // halo layer: octave + fifth, quiet, trembling
-    const hp = v.filter('highpass', 750, 0.5), hg = v.gain(0.02 + p.halo * 0.13);
+    const hp = v.filter('highpass', 750, 0.5), hg = v.gain(0.03 + p.halo * 0.17);
     hp.connect(hg); hg.connect(amp);
     [[2, 0.7], [3, 0.45]].forEach(([r, g]) => {
       const o = v.osc('sine', f * r, t), gn = v.gain(g), pn = v.pan(r === 2 ? -0.4 : 0.4);
@@ -379,9 +380,9 @@ const breathchoir = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const amp = swellAmp(v, t, a * 0.34 * p.level, 0.6 + p.swell * 2.2);
-    const lp = v.filter('lowpass', 3600 - p.distance * 2200, 0.5); lp.connect(amp);
-    formantVoice(v, t, f, { vowelFrom: 'oo', vowelTo: p.vowel > 0.66 ? 'ee' : p.vowel > 0.33 ? 'ah' : 'oh', morph: 3 + p.swell * 7, breath: 0.006 + p.breath * 0.035, dest: lp });
+    const amp = swellAmp(v, t, a * 0.34 * p.level, 0.45 + p.swell * 1.8);
+    const lp = v.filter('lowpass', 4300 - p.distance * 2300, 0.5); lp.connect(amp);
+    formantVoice(v, t, f, { vowelFrom: 'oo', vowelTo: p.vowel > 0.66 ? 'ee' : p.vowel > 0.33 ? 'ah' : 'oh', morph: 3 + p.swell * 7, breath: 0.008 + p.breath * 0.048, dest: lp });
     v.rel = 2.8;
     return v;
   },
@@ -402,21 +403,22 @@ const dropletpluck = {
     const v = new Voice(ctx, env, t), f = clamp(mtof(midi), 40, 4000), a = vel2amp(vel);
     const amp = decayAmp(v, t, a * 0.2 * p.level, 0.003, 2.2, 0.35);   // string does its own decay; amp is the hand
     const body = v.osc('sine', f, t), bg = v.gain(0);   // srcs[0] long-lived
-    bg.gain.setValueAtTime(0, t); bg.gain.linearRampToValueAtTime(0.1 + p.body * 0.22, t + 0.005);
+    bg.gain.setValueAtTime(0, t); bg.gain.linearRampToValueAtTime(0.2 + p.body * 0.34, t + 0.005);
     bg.gain.setTargetAtTime(0, t + 0.005, 0.28);
     body.connect(bg); bg.connect(amp);
     const dl = v.node(ctx.createDelay(0.1)); dl.delayTime.value = 1 / f;
-    const loopLp = v.filter('lowpass', clamp((1400 + p.bright * 5200) * (0.6 + vel * 0.7), 500, 9000), 0.4);
+    const loopLp = v.filter('lowpass', clamp((950 + p.bright * 3200) * (0.6 + vel * 0.7), 450, 6500), 0.4);   // [Redesign] string was all fizz
     const fb = v.gain(clamp(0.9 + p.ring * 0.075 - (midi - 48) * 0.0006, 0.86, 0.982));
-    const outG = v.gain(2.2);
+    const outLp = v.filter('lowpass', 3200, 0.5); outLp.connect(amp);
+    const outG = v.gain(1.7);
     // soft clipper INSIDE the loop: a short KS delay (< one render block at high pitch) can otherwise
     // run away to full scale in Chromium; the clipper bounds the string and adds a little warmth.
     const loopSat = v.node(ctx.createWaveShaper()); loopSat.curve = satCurve(ctx, 2.2);
     dl.connect(loopLp); loopLp.connect(loopSat); loopSat.connect(fb); fb.connect(dl);
-    dl.connect(outG); outG.connect(amp);
+    dl.connect(outG); outG.connect(outLp);
     // exciter: a few ms of generated noise, brighter for harp, duller for pizz
     const ex = v.node(ctx.createBufferSource()); ex.buffer = noiseBuffer(ctx, 'white'); ex.loop = true;
-    const exF = v.filter('bandpass', clamp(f * (1.4 + p.bright * 1.6), 200, 9000), 0.8), exG = v.gain(0);
+    const exF = v.filter('bandpass', clamp(f * (1.1 + p.bright * 1.1), 200, 7000), 0.8), exG = v.gain(0);
     const exDur = 0.006 + p.finger * 0.012;
     exG.gain.setValueAtTime(0, t); exG.gain.linearRampToValueAtTime(0.45 + vel * 0.4, t + 0.0015);
     exG.gain.setTargetAtTime(0, t + 0.0015, exDur / 3);
@@ -440,12 +442,13 @@ const softsub = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const amp = swellAmp(v, t, a * 0.21 * p.level, 0.12 + p.swell * 1.5);
+    const amp = swellAmp(v, t, a * 0.21 * p.level, 0.08 + p.swell * 1.1);
     const sh = v.node(ctx.createWaveShaper()); sh.curve = satCurve(ctx, 1.05 + p.glue * 1.1); sh.connect(amp);
-    const lp = v.filter('lowpass', 300, 0.5); lp.connect(sh);
+    const lp = v.filter('lowpass', 460, 0.5); lp.connect(sh);   // [Redesign] let the harmonics through: phone speakers hear 2f/3f, not 41 Hz
     const s1 = v.osc('sine', f, t), g1 = v.gain(0.75 + p.weight * 0.45); s1.connect(g1); g1.connect(lp);
-    const s2 = v.osc('sine', f * 2, t), g2 = v.gain(0.1 + p.glue * 0.14); s2.connect(g2); g2.connect(lp);
-    const tri = v.osc('triangle', f, t), g3 = v.gain(0.07); tri.connect(g3); g3.connect(lp);
+    const s2 = v.osc('sine', f * 2, t), g2 = v.gain(0.17 + p.glue * 0.2); s2.connect(g2); g2.connect(lp);
+    const s3 = v.osc('sine', f * 3, t), g4 = v.gain(0.05 + p.glue * 0.05); s3.connect(g4); g4.connect(lp);
+    const tri = v.osc('triangle', f, t), g3 = v.gain(0.11); tri.connect(g3); g3.connect(lp);
     v.lfo(rand(0.04, 0.08), p.breath * 0.035, amp.gain, t);
     v.rel = 1.3;
     return v;
@@ -467,7 +470,7 @@ const dustytine = {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
     const amp = decayAmp(v, t, a * 0.22 * p.level, 0.004, 1 + p.ring * 1.6, 0.14);
     const sh = v.node(ctx.createWaveShaper()); sh.curve = satCurve(ctx, 1.15 + p.dust * 0.5); sh.connect(amp);
-    const lp = v.filter('lowpass', 3000 + vel * 2600 - p.dust * 1300, 0.5); lp.connect(sh);
+    const lp = v.filter('lowpass', 3700 + vel * 3000 - p.dust * 1400, 0.5); lp.connect(sh);
     // stereo tremolo: two panned paths breathing against each other
     const mkPath = side => {
       const g = v.gain(0.62), pn = v.pan(side * 0.55);
@@ -509,8 +512,8 @@ const graindrift = {
     const lp = v.filter('lowpass', 1800 + p.bright * 3600, 0.5); lp.connect(amp);
     grainVoice(v, t, {
       kind: 'chord', baseRate: clamp(f / 261.63, 0.25, 4), dest: lp,
-      interval: () => 0.11 - p.density * 0.075, len: () => 0.1 + p.melt * 0.24,
-      rates: [1, 1, 1, 1, 1.5, 2, 0.5], gain: () => 0.62, cap: env.light ? 10 : 20,
+      interval: () => 0.09 - p.density * 0.055, len: () => 0.1 + p.melt * 0.24,
+      rates: [1, 1, 1, 1, 1.5, 2, 0.5], gain: () => 0.85, cap: env.light ? 10 : 20,
       wander: 0.01 + p.wander * 0.09,
     });
     v.rel = 2.8;
@@ -533,7 +536,7 @@ const solocello = {
     const v = new Voice(ctx, env, t), f = mtof(midi) * (1 + p.voice * 0.5), a = vel2amp(vel);
     const amp = swellAmp(v, t, a * 0.21 * p.level, 0.16 + p.swell * 0.7);
     amp.gain.setTargetAtTime(a * 0.21 * p.level * (1 + p.swell * 0.35), t + 0.8, 0.9);   // mid-note swell
-    const lp = v.filter('lowpass', 1250 + p.voice * 1100 + vel * 500, 1.1); lp.connect(amp);
+    const lp = v.filter('lowpass', 1650 + p.voice * 1300 + vel * 650, 1.1); lp.connect(amp);
     const wood = v.filter('bandpass', 820 + p.voice * 500, 2.4), wg = v.gain(0.35);
     wood.connect(wg); wg.connect(amp);
     [-4, 4].forEach(det => {
@@ -546,7 +549,7 @@ const solocello = {
       v.lfo(rand(0.05, 0.1), 3, o.detune, t);
     });
     const s1 = v.osc('sine', f, t), sg = v.gain(0.34); s1.connect(sg); sg.connect(amp);
-    noiseBed(v, t, { freq: 2200, q: 0.7, gain: 0.006 + p.bow * 0.034, dest: amp, atk: 0.25 });
+    noiseBed(v, t, { freq: 2400, q: 0.7, gain: 0.008 + p.bow * 0.042, dest: amp, atk: 0.25 });
     v.rel = 0.95;
     return v;
   },
@@ -568,13 +571,13 @@ const airbed = {
     const amp = swellAmp(v, t, a * 0.52 * p.level, 1.6);
     const carrier = v.osc('sine', 40, t), cg = v.gain(0); carrier.connect(cg); cg.connect(v.out);
     if (p.rain > 0.02) {
-      const bed = noiseBed(v, t, { type: 'lowpass', freq: 3800, q: 0.4, gain: p.rain * 0.22, dest: amp, atk: 1.6 });
-      const hp = v.filter('highpass', 380, 0.4); bed.gainNode.disconnect(); bed.gainNode.connect(hp); hp.connect(amp);
+      const bed = noiseBed(v, t, { type: 'lowpass', freq: 4200, q: 0.4, gain: p.rain * 0.3, dest: amp, atk: 1.6 });
+      const hp = v.filter('highpass', 300, 0.4); bed.gainNode.disconnect(); bed.gainNode.connect(hp); hp.connect(amp);
       v.lfo(0.05, 420, bed.filter.detune, t);
     }
     if (p.wind > 0.02) {
       [-0.5, 0.5].forEach(side => {
-        const s = v.noise('pink', t), bp = v.filter('bandpass', 520, 0.7), g = v.gain(0), pn = v.pan(side);
+        const s = v.noise('pink', t), bp = v.filter('bandpass', 640, 0.7), g = v.gain(0), pn = v.pan(side);
         g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(p.wind * 0.32, t, 1.2);
         s.connect(bp); bp.connect(g); g.connect(pn); pn.connect(amp);
         v.lfo(side < 0 ? 0.037 : 0.053, 620, bp.detune, t);
@@ -595,7 +598,7 @@ const airbed = {
         o.frequency.setValueAtTime(f0, next);
         o.frequency.exponentialRampToValueAtTime(f0 * 0.68, next + 0.07);
         g.gain.setValueAtTime(0, next);
-        g.gain.linearRampToValueAtTime(0.03 + p.drops * 0.07, next + 0.004);
+        g.gain.linearRampToValueAtTime(0.045 + p.drops * 0.09, next + 0.004);
         g.gain.setTargetAtTime(0, next + 0.004, 0.03);
         o.connect(g); g.connect(pn); pn.connect(amp);
         o.start(next); o.stop(next + 0.25);
@@ -627,9 +630,9 @@ const bowedplate = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = clamp(mtof(midi), 40, 600), a = vel2amp(vel);
-    const amp = swellAmp(v, t, a * 0.19 * p.level, 1.6 + p.swell * 5);
+    const amp = swellAmp(v, t, a * 0.19 * p.level, 1 + p.swell * 3.6);
     const sh = v.node(ctx.createWaveShaper()); sh.curve = satCurve(ctx, 1 + p.pressure * 1.3); sh.connect(amp);
-    const lp = v.filter('lowpass', 850 + p.pressure * 2400, 0.6); lp.connect(sh);
+    const lp = v.filter('lowpass', 1150 + p.pressure * 2800, 0.6); lp.connect(sh);
     [[1, 0.62], [1.34, 0.4], [1.67, 0.32], [2.09, 0.24], [2.71, 0.17], [3.43, 0.12], [4.18, 0.08], [5.07, 0.05]].forEach(([r, g]) => {
       const o = v.osc('sine', f * r * (1 + p.pressure * 0.004 * r), t), gn = v.gain(g * (r === 1 ? 1 : 1 - p.pressure * 0.35));
       o.connect(gn); gn.connect(lp);
@@ -659,10 +662,10 @@ const cavernorgan = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const amp = swellAmp(v, t, a * 0.135 * p.level, 0.9 + p.swell * 2.6);
-    const lp = v.filter('lowpass', 2100 - p.stone * 900, 0.5); lp.connect(amp);
-    const pk1 = v.filter('peaking', 320, 1); pk1.gain.value = 4; pk1.connect(lp);
-    const pk2 = v.filter('peaking', 900, 1); pk2.gain.value = 2; pk2.connect(lp);
+    const amp = swellAmp(v, t, a * 0.135 * p.level, 0.6 + p.swell * 2);
+    const lp = v.filter('lowpass', 2500 - p.stone * 950, 0.5); lp.connect(amp);
+    const pk1 = v.filter('peaking', 320, 1); pk1.gain.value = 2.2; pk1.connect(lp);
+    const pk2 = v.filter('peaking', 900, 1); pk2.gain.value = 1.4; pk2.connect(lp);
     [[1, 0.85], [2, 0.5], [3, 0.3], [4, 0.2], [6, 0.11], [8, 0.06]].forEach(([r, g], i) => {
       const gg = g * (i === 0 ? 1 : 0.25 + p.drawbars * 1.15);
       const o = v.osc('sine', f * r, t), gn = v.gain(gg); o.connect(gn); gn.connect(pk1); gn.connect(pk2);
@@ -694,8 +697,8 @@ const ashdust = {
     const minor = [1, Math.pow(2, 3 / 12), Math.pow(2, 7 / 12), 2, 0.5, Math.pow(2, 10 / 12)];
     grainVoice(v, t, {
       kind: 'ash', baseRate: clamp(f / 110, 0.3, 3.4), dest: hp,
-      interval: () => 0.3 - p.density * 0.22, len: () => 0.025 + p.grain * 0.09,
-      rates: minor, gain: () => 0.85 + p.storm * 0.7, cap: env.light ? 8 : 16, wander: 0.16, pos0: rand(0.05, 0.7),
+      interval: () => 0.22 - p.density * 0.15, len: () => 0.03 + p.grain * 0.11,
+      rates: minor, gain: () => 1.1 + p.storm * 0.8, cap: env.light ? 8 : 16, wander: 0.16, pos0: rand(0.05, 0.7),
     });
     v.rel = 2.4;
     return v;
@@ -715,8 +718,8 @@ const frozenpad = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const amp = swellAmp(v, t, a * 0.2 * p.level, 1.4 + p.hold * 2.6);
-    const lp = v.filter('lowpass', 1100 + p.bright * 3200, 0.5); lp.connect(amp);
+    const amp = swellAmp(v, t, a * 0.2 * p.level, 1 + p.hold * 2.2);
+    const lp = v.filter('lowpass', 1450 + p.bright * 3500, 0.5); lp.connect(amp);
     [[1, 0.6], [2, 0.34], [3, 0.18], [4, 0.1], [5.02, 0.05]].forEach(([r, g]) => {
       [-5, 5].forEach(det => {
         const o = v.osc('sine', f * r, t); o.detune.value = det;
@@ -749,9 +752,9 @@ const scrapedstrings = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const amp = swellAmp(v, t, a * 0.17 * p.level, 0.9 + p.swell * 3);
-    const hp = v.filter('highpass', 480, 0.5), pk = v.filter('peaking', 3200, 2), lp = v.filter('lowpass', 6200, 0.5);
-    pk.gain.value = 6; hp.connect(pk); pk.connect(lp); lp.connect(amp);
+    const amp = swellAmp(v, t, a * 0.17 * p.level, 0.7 + p.swell * 2.4);
+    const hp = v.filter('highpass', 420, 0.5), pk = v.filter('peaking', 3200, 2), lp = v.filter('lowpass', 5400, 0.5);
+    pk.gain.value = 3.2; hp.connect(pk); pk.connect(lp); lp.connect(amp);   // [Redesign] +6 dB @3.2k was a dentist drill
     const trem = v.gain(1); trem.connect(hp);
     if (!env.light && p.tremolo > 0.02) {
       const l = v.osc('triangle', rand(6.5, 10.5), t), lg = v.gain(p.tremolo * 0.34);
@@ -766,8 +769,8 @@ const scrapedstrings = {
     };
     addSaw(f, 0.3, -11); addSaw(f, 0.3, 12); addSaw(f * 2, 0.12, 6);
     if (p.cluster > 0.04) { addSaw(f * cents(100), 0.26 * p.cluster, -7); addSaw(f * cents(-100), 0.2 * p.cluster, 9); }
-    const s1 = v.osc('sine', f, t), sg = v.gain(0.09); s1.connect(sg); sg.connect(amp);
-    noiseBed(v, t, { freq: 2800, q: 1.4, gain: 0.004 + p.scrape * 0.036, dest: amp, atk: 1.2 });
+    const s1 = v.osc('sine', f, t), sg = v.gain(0.15); s1.connect(sg); sg.connect(amp);
+    noiseBed(v, t, { freq: 2800, q: 1.4, gain: 0.003 + p.scrape * 0.026, dest: amp, atk: 1.2 });
     v.rel = 3.4;
     return v;
   },
@@ -787,7 +790,7 @@ const machinehum = {
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = clamp(mtof(midi) / 2, 28, 220), a = vel2amp(vel);
     const amp = swellAmp(v, t, a * 0.2 * p.level, 2.2);
-    const hp = v.filter('highpass', 26, 0.5), lp = v.filter('lowpass', 780 + p.door * 2700, 0.6);
+    const hp = v.filter('highpass', 26, 0.5), lp = v.filter('lowpass', 1050 + p.door * 2900, 0.6);
     hp.connect(lp); lp.connect(amp);
     const add = (type, freq, g) => { const o = v.osc(type, freq, t), gn = v.gain(g); o.connect(gn); gn.connect(hp); return o; };
     add('sine', f, 0.55 + p.weight * 0.5);
@@ -795,7 +798,7 @@ const machinehum = {
     add('sine', f * 2 + 0.3 + p.beat * 0.9, 0.3);   // beating pair
     add('triangle', f * 3, 0.13);
     add('sine', f * 4, 0.07);
-    const bed = noiseBed(v, t, { kind: 'pink', type: 'lowpass', freq: 480, q: 0.4, gain: 0.004 + p.vent * 0.03, dest: amp, atk: 2 });
+    const bed = noiseBed(v, t, { kind: 'pink', type: 'lowpass', freq: 620, q: 0.4, gain: 0.006 + p.vent * 0.042, dest: amp, atk: 2 });
     v.lfo(0.04, 0.008 * p.vent, bed.gainNode.gain, t);
     v.rel = 4;
     return v;
@@ -817,7 +820,7 @@ const whalesong = {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
     const glideT = 0.5 + p.glide * 2.2;
     const amp = swellAmp(v, t, a * 0.2 * p.level, 0.7);
-    const lp = v.filter('lowpass', 2600 - p.depth * 1500, 0.5); lp.connect(amp);
+    const lp = v.filter('lowpass', 3100 - p.depth * 1550, 0.5); lp.connect(amp);
     const dry = v.gain(0.62); dry.connect(lp);
     const bp = v.filter('bandpass', 1050, 4.5), bg = v.gain(0.55 + p.call * 0.7);
     bp.frequency.setValueAtTime(1050, t);
@@ -850,7 +853,7 @@ const abyssbraam = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = clamp(mtof(midi), 30, 260), a = vel2amp(vel);
-    const atk = 0.7 + p.swell * 2.4;
+    const atk = 0.55 + p.swell * 2;
     const amp = swellAmp(v, t, a * 0.21 * p.level, atk);
     const hp = v.filter('highpass', 24, 0.5); hp.connect(amp);
     const sh = v.node(ctx.createWaveShaper()); sh.curve = satCurve(ctx, 1.1 + p.weight * 0.9); sh.connect(hp);
@@ -858,7 +861,7 @@ const abyssbraam = {
     const s2 = v.osc('sine', f * 2, t), g2 = v.gain(0.26); s2.connect(g2); g2.connect(sh);
     const saw = v.osc('sawtooth', f, t), slp = v.filter('lowpass', 130, 0.8), sg = v.gain(0.3);
     slp.frequency.setValueAtTime(130, t);
-    slp.frequency.setTargetAtTime(150 + p.weight * 340, t, atk / 2.2);   // harmonic bloom follows the swell
+    slp.frequency.setTargetAtTime(190 + p.weight * 560, t, atk / 2.2);   // harmonic bloom follows the swell ([Redesign] wider: reads on phone)
     saw.connect(sg); sg.connect(slp); slp.connect(sh);
     [[2.83, 0.05], [4.24, 0.028]].forEach(([r, g]) => {
       const o = v.osc('sine', f * r, t), gn = v.gain(g * (0.2 + p.colour * 1.6));
@@ -885,8 +888,8 @@ const drownedbells = {
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
     const amp = decayAmp(v, t, a * 0.2 * p.level, 0.004, 1.6 + p.ring * 2.4, 0.03);
-    const lp = v.filter('lowpass', 2100 - p.sink * 900, 0.5); lp.connect(amp);
-    lp.frequency.setTargetAtTime(1200 - p.sink * 650, t + 0.1, 0.9);   // sinking
+    const lp = v.filter('lowpass', 2700 - p.sink * 950, 0.5); lp.connect(amp);
+    lp.frequency.setTargetAtTime(1600 - p.sink * 700, t + 0.1, 0.9);   // sinking
     const sag = -(14 + p.sink * 42), brokenNote = R() < p.broken * 0.45;
     [[1, 0.85, 2.6], [2.76, brokenNote ? 0.62 : 0.3, 1.5], [5.4, 0.1, 0.7], [8.93, 0.03, 0.3]].forEach(([r, g, tau]) => {
       if (f * r > 13000) return;
@@ -920,11 +923,11 @@ const reverseswell = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const bloomT = 1.1 + p.bloom * 3.4;
+    const bloomT = 0.9 + p.bloom * 2.8;
     const amp = v.gain(0); v.amps.push(amp.gain); amp.connect(v.out);
     amp.gain.setValueAtTime(0, t);
     amp.gain.setTargetAtTime(a * 0.2 * p.level, t, bloomT / 2.4);
-    const lp = v.filter('lowpass', 1500 + p.bright * 2600, 0.5); lp.connect(amp);
+    const lp = v.filter('lowpass', 1900 + p.bright * 3000, 0.5); lp.connect(amp);
     // partials arrive in reverse order: sparkle first, fundamental last
     [[5, 0.05, 0], [4, 0.09, 0.12], [3, 0.17, 0.3], [2, 0.38, 0.55], [1, 0.9, 0.85]].forEach(([n, g, frac]) => {
       const o = v.osc('sine', f * n, t), gn = v.gain(0);
@@ -939,7 +942,7 @@ const reverseswell = {
       // synthesized whisper: noise through vowel formants jumping at random - movement, never words
       const src = v.noise('white', t), wlp = v.filter('lowpass', 3400, 0.5), whp = v.filter('highpass', 400, 0.5);
       const wg = v.gain(0), pn = v.pan(0);
-      wg.gain.setValueAtTime(0, t); wg.gain.setTargetAtTime(p.whisper * 0.055, t, bloomT / 2.6);
+      wg.gain.setValueAtTime(0, t); wg.gain.setTargetAtTime(p.whisper * 0.075, t, bloomT / 2.6);
       whp.connect(wlp); wlp.connect(wg); wg.connect(pn); pn.connect(amp);
       v.lfo(0.045, 0.55 * p.ghost, pn.pan, t);
       const vowelKeys = Object.keys(VOWELS);

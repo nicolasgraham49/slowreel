@@ -18,8 +18,14 @@ import { ensureSamples, setSampleSongBase, warmSampler } from './sampler.js?v=14
 import { applyAutomation, resetAutomation } from '../ui/automation.js?v=14';
 
 const GLOBAL_VOICE_CAP = 64, GRAIN_CAP = 64;   // Light mode halves both (and every instrument's own voice cap)
-const DEFAULT_SPACE_FX = () => [{ id: 'reverb', params: { type: 'hall', mix: 1, size: 1.25, tone: 0.45, preDelay: 0.03 }, bypass: false }];
-const DEFAULT_ECHO_FX = () => [{ id: 'echo', params: { beats: 0.75, feedback: 0.62, tone: 0.38, wow: 0.45, drive: 0.35, spread: 0.75, mix: 1 }, bypass: false }];
+// [Redesign 2026-12-29] drier, clearer defaults: a slightly smaller hall with more pre-delay (the note speaks
+// before the room answers) and an echo that repeats ~3 times instead of washing. Existing tapes keep their
+// stored bus FX; only new tapes get these.
+const DEFAULT_SPACE_FX = () => [{ id: 'reverb', params: { type: 'hall', mix: 1, size: 1.1, tone: 0.5, preDelay: 0.045 }, bypass: false }];
+const DEFAULT_ECHO_FX = () => [{ id: 'echo', params: { beats: 0.75, feedback: 0.48, tone: 0.45, wow: 0.3, drive: 0.25, spread: 0.75, mix: 1 }, bypass: false }];
+// Send returns run through fixed trims: family sends of 0.62-0.68 into a unit-energy IR made the wet signal
+// nearly as loud as the dry (wash/mud). -4 / -3.5 dB here makes those same sends musical on old tapes too.
+const SPACE_TRIM_DB = -4, ECHO_TRIM_DB = -3.5;
 const clone = o => JSON.parse(JSON.stringify(o));
 
 export const ENGINE_VERSION = 'tape-1';
@@ -58,21 +64,37 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
   // a 3-track stack at -2.8 dBFS, hard against the limiter). -4 dB here, plus the lower default VOLUME on new
   // tapes, puts normal playing in the -12..-9 dBFS pocket with the limiter as a true safety net, not a ceiling
   // he plays against. Constant, not a control: calm by construction.
-  const staging = ctx.createGain(); staging.gain.value = dbToGain(-4);
+  // [Redesign] staging was -4 dB on top of master -3, automix faders -4..-11, a master-tape insert that
+  // quietly lost another ~2.6 dB, and voices staged ~-20 dBFS: a typical tape measured -26.5 LUFS raw.
+  // Now: staging +3, tape insert unity (effects.js), gentle glue + makeup below, per-instrument trims
+  // (instruments.js). A typical tape lands near -15 LUFS with no normalization; the limiter is a ceiling.
+  const staging = ctx.createGain(); staging.gain.value = dbToGain(3);
   const masterFxIn = ctx.createGain(), masterFxOut = ctx.createGain();
   const masterTape = createEffect(ctx, 'tape', { drive: 0.12, age: 0.12, wow: 0.12, flutter: 0.08, hiss: 0.12 }, env);
   const masterVol = ctx.createGain();
+  // [Redesign] master polish, in order: rumble/DC high-pass (phone speakers, headroom), a gentle mud cut,
+  // a breath of air (the library measured ~200 Hz spectral centroid - all blanket, no sky), slow bus glue
+  // (2.2:1, measured +2.8 dB auto-makeup in Chromium, kept as part of the loudness), then the ceiling:
+  // limiter at -1.8 dB + soft safety at -1.05 dBFS, so true peak stays around -1 dBTP.
+  const masterHp = ctx.createBiquadFilter(); masterHp.type = 'highpass'; masterHp.frequency.value = 26; masterHp.Q.value = -3.01;
+  const masterMud = ctx.createBiquadFilter(); masterMud.type = 'peaking'; masterMud.frequency.value = 300; masterMud.Q.value = 0.7; masterMud.gain.value = -1.1;
+  const masterAir = ctx.createBiquadFilter(); masterAir.type = 'highshelf'; masterAir.frequency.value = 6800; masterAir.Q.value = 0.5; masterAir.gain.value = 1.9;
+  const glue = ctx.createDynamicsCompressor();
+  glue.threshold.value = -19; glue.knee.value = 18; glue.ratio.value = 2.2; glue.attack.value = 0.025; glue.release.value = 0.38;
+  const glueMakeup = ctx.createGain(); glueMakeup.gain.value = dbToGain(1.9);
   const limiter = ctx.createDynamicsCompressor();
-  // Safety limiter: only acts above -3 dBFS (quiet ambient mixes never touch it). Chromium's compressor adds an automatic
-  // makeup gain (+1.195 dB for these settings, measured), which `unmakeup` removes so a song clip at 0 dB leaves at 0 dB.
-  limiter.threshold.value = -3; limiter.knee.value = 3; limiter.ratio.value = 20; limiter.attack.value = 0.003; limiter.release.value = 0.25;
-  const unmakeup = ctx.createGain(); unmakeup.gain.value = Math.pow(10, -1.195 / 20);
-  const safety = ctx.createWaveShaper(); safety.curve = safetyCurve(ctx, 0.886, 0.78); safety.oversample = 'none';
+  // Chromium's compressor adds automatic makeup (+0.76 dB measured for these settings); `unmakeup` removes
+  // exactly that, so the limiter itself is gain-neutral below threshold.
+  limiter.threshold.value = -1.8; limiter.knee.value = 1.5; limiter.ratio.value = 16; limiter.attack.value = 0.002; limiter.release.value = 0.22;
+  const unmakeup = ctx.createGain(); unmakeup.gain.value = Math.pow(10, -0.76 / 20);
+  const safety = ctx.createWaveShaper(); safety.curve = safetyCurve(ctx, 0.886, 0.8); safety.oversample = 'none';
   const output = ctx.createGain();
   const analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.8;
   sum.connect(staging); staging.connect(masterFxIn); masterFxOut.connect(masterTape.input); masterTape.output.connect(masterVol);
-  masterVol.connect(limiter); limiter.connect(unmakeup); unmakeup.connect(safety); safety.connect(output); output.connect(analyser); output.connect(ctx.destination);
-  stats.nodes += 11;
+  masterVol.connect(masterHp); masterHp.connect(masterMud); masterMud.connect(masterAir); masterAir.connect(glue);
+  glue.connect(glueMakeup); glueMakeup.connect(limiter); limiter.connect(unmakeup); unmakeup.connect(safety);
+  safety.connect(output); output.connect(analyser); output.connect(ctx.destination);
+  stats.nodes += 17;
 
   const makeBus = (name) => {
     const bus = { name, input: ctx.createGain(), chainOut: ctx.createGain(), ret: ctx.createGain(), fx: [], sig: '' };
@@ -81,7 +103,8 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
     return bus;
   };
   const space = makeBus('space'), echo = makeBus('echo');
-  const echoToSpace = ctx.createGain(); echoToSpace.gain.value = 0.35; echo.ret.connect(echoToSpace); echoToSpace.connect(space.input);
+  const echoToSpace = ctx.createGain(); echoToSpace.gain.value = 0.22;   // [Redesign] was 0.35: echo tails feeding the hall was a mud source
+  echo.ret.connect(echoToSpace); echoToSpace.connect(space.input);
   let masterFx = [], masterSig = '';
 
   // [Pro upgrade 3] Space freeze: a holdable feedback tail (the reverb tails' own network) fed by the Space chain's
@@ -185,7 +208,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
       const sig = sigOf(spec.fx);
       if (sig !== bus.sig) { bus.fx = buildChain(spec.fx, bus.input, bus.chainOut, bus.fx); bus.sig = sig; } else syncFxParams(bus.fx, spec.fx);
       const t = ctx.currentTime;
-      bus.ret.gain.setTargetAtTime(dbToGain(num(spec.returnDb, 0)), t, 0.03);
+      bus.ret.gain.setTargetAtTime(dbToGain(num(spec.returnDb, 0) + (bus === space ? SPACE_TRIM_DB : ECHO_TRIM_DB)), t, 0.03);
     }
     const msig = sigOf(project.master.fx);
     if (msig !== masterSig) { masterFx = buildChain(project.master.fx, masterFxIn, masterFxOut, masterFx); masterSig = msig; } else syncFxParams(masterFx, project.master.fx);
@@ -207,9 +230,10 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
     const m = project.master, atm = autoAtmosphere();
     masterVol.gain.setTargetAtTime(dbToGain(num(m.volumeDb, 0)), t, 0.03);
     const spaceDb = num(project.buses.space.returnDb, 0), echoDb = num(project.buses.echo.returnDb, 0);
-    space.ret.gain.setTargetAtTime(dbToGain(spaceDb), t, 0.05);
-    echo.ret.gain.setTargetAtTime(dbToGain(echoDb), t, 0.05);
-    masterTape.set('hiss', 0.06 + atm * 0.16); masterTape.set('age', 0.08 + atm * 0.14); masterTape.set('wow', 0.06 + atm * 0.14);
+    space.ret.gain.setTargetAtTime(dbToGain(spaceDb + SPACE_TRIM_DB), t, 0.05);
+    echo.ret.gain.setTargetAtTime(dbToGain(echoDb + ECHO_TRIM_DB), t, 0.05);
+    // [Redesign] less always-on hiss/wow: worn like a memory, not like a broken deck
+    masterTape.set('hiss', 0.03 + atm * 0.09); masterTape.set('age', 0.05 + atm * 0.09); masterTape.set('wow', 0.04 + atm * 0.09);
   }
 
   // ------------------------------------------------------------ tracks
@@ -324,7 +348,10 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
     while (mine.length >= voiceCap(tr.def)) mine.shift().kill(t);
     const sounding = allVoices.filter(v => v.endTime > t && !v.dead);
     for (let i = 0; sounding.length - i >= globalCap(); i++) sounding[i].kill(t);
-    const hum = humanize(clamp(num(vel, 0.8), 0, 1));
+    // [Redesign] velocity floor: vel^1.3 voices made soft playing (v=0.25) ~15 dB under hard - inaudible on a
+    // phone. Lift the soft end, leave hard playing exactly as set: 0.25->0.37, 0.5->0.59, 0.8->0.84, 1->1.
+    const velIn = clamp(num(vel, 0.8), 0, 1);
+    const hum = humanize(velIn >= 0.95 ? velIn : 0.12 + 0.88 * Math.pow(velIn, 0.9));
     env.hum = hum;   // hero voices (soul.js, felt) read their micro-variation from here during construction
     let v = null;
     try { v = tr.def.voice(ctx, env, tr.params, midi, hum.vel, Math.max(t, ctx.currentTime)); }
@@ -762,7 +789,7 @@ export async function createEngine({ context, songBaseUrl = 'audio/', light = fa
       for (const id of [...tracks.keys()]) removeTrack(id);
       for (const f of [...space.fx, ...echo.fx, ...masterFx, masterTape, lightRoom]) f && f.dispose();
       freezeNet.dispose();   // [Pro upgrade 3]
-      disconnectAll(sum, staging, masterFxIn, masterFxOut, masterVol, limiter, unmakeup, safety, output, analyser, space.input, space.chainOut, space.ret, echo.input, echo.chainOut, echo.ret, echoToSpace,
+      disconnectAll(sum, staging, masterFxIn, masterFxOut, masterVol, masterHp, masterMud, masterAir, glue, glueMakeup, limiter, unmakeup, safety, output, analyser, space.input, space.chainOut, space.ret, echo.input, echo.chainOut, echo.ret, echoToSpace,
         freezeSend, freezeOut, duckGain, keyBus, keyAnalyser);   // [Pro upgrade 3+4]
       project = null;
     },

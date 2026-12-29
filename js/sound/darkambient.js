@@ -4,8 +4,8 @@
 // voices, a rusted bell, a heartbeat sub, a soft evolving sway pad, dark sub bass, a hollow vox pad, a
 // breathy reed lead and worn VHS keys. He places every note; nothing here composes for him.
 // Same definition format as soul.js. Integrator: instruments.js registers DARK_SOUNDS, family "Dark Ambient".
-// Levels are deliberately quiet (peak amp ~0.10-0.20 at vel 0.8) so stacks sit in his -15 LUFS pocket.
-import { clamp, mtof, rng, wave, noiseBuffer, satCurve, disconnectAll, release as relParam } from './util.js?v=11';
+// Levels were deliberately quiet; [Redesign 2026-12-29] balance via OUTPUT_TRIM_DB (instruments.js) + master (engine.js).
+import { clamp, mtof, rng, wave, noiseBuffer, satCurve, disconnectAll, release as relParam } from './util.js?v=14';
 
 const P = (id, name, min, max, def, extra = {}) => ({ id, name, min, max, default: def, unit: '', ...extra });
 const R = rng(20261228);
@@ -74,16 +74,16 @@ const abyssdrone = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const amp = swellAmp(v, t, a * 0.17 * p.level, 2.2 + p.depth * 2.5);
+    const amp = swellAmp(v, t, a * 0.17 * p.level, 1.4 + p.depth * 2.2);
     const hp = v.filter('highpass', 26, 0.7); hp.connect(amp);
     // sub pair a few cents apart: the slow beating IS the breathing
     const s1 = v.osc('sine', f * 0.5, t), s2 = v.osc('sine', f * 0.5, t);
     s1.detune.value = -4 - p.drift * 5; s2.detune.value = 4 + p.drift * 5;
     const sg = v.gain(0.55 + p.depth * 0.5); s1.connect(sg); s2.connect(sg); sg.connect(hp);
-    const tri = v.osc('triangle', f, t), tg = v.gain(0.16); tri.connect(tg); tg.connect(hp);
+    const tri = v.osc('triangle', f, t), tg = v.gain(0.24); tri.connect(tg); tg.connect(hp);   // [Redesign] harmonic weight for small speakers
     // dark reed body through a low roof that breathes
     const saw = v.osc('sawtooth', f, t), saw2 = v.osc('sawtooth', f * 1.5, t); saw2.detune.value = 6;
-    const lp = v.filter('lowpass', 160 + (1 - p.depth) * 520, 1.1);
+    const lp = v.filter('lowpass', 240 + (1 - p.depth) * 800, 1.1);
     const sh = v.node(ctx.createWaveShaper()); sh.curve = satCurve(ctx, 1 + p.grit * 3.5);
     const rg = v.gain(0.1 + p.grit * 0.14), r2g = v.gain(0.35);
     saw.connect(rg); saw2.connect(r2g); r2g.connect(rg); rg.connect(lp); lp.connect(sh); sh.connect(hp);
@@ -107,8 +107,8 @@ const voidpad = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const amp = swellAmp(v, t, a * 0.21 * p.level, 0.8 + p.swell * 3.2);
-    const roof = clamp(2600 * Math.pow(0.14, p.dark) + f * 0.8, 240, 4200);
+    const amp = swellAmp(v, t, a * 0.21 * p.level, 0.6 + p.swell * 2.6);
+    const roof = clamp(3600 * Math.pow(0.2, p.dark) + f * 0.9, 300, 5200);   // [Redesign] roof was ~660 Hz at default: pure mud
     const lp = v.filter('lowpass', roof, 0.6); lp.connect(amp);
     v.lfo(rand(0.03, 0.08), 320 + p.wear * 500, lp.detune, t);
     // three detuned saws + a sine octave below, spread wide; minor colour comes from his notes, the pad stays dark
@@ -118,7 +118,7 @@ const voidpad = {
       const g = v.gain(0.3), pp = v.pan(pn); o.connect(g); g.connect(pp); pp.connect(lp);
       v.lfo(rand(0.05, 0.16), 2 + p.wear * 10, o.detune, t);   // worn tape pitch wander
     });
-    const sub = v.osc('sine', f * 0.5, t), sg = v.gain(0.28); sub.connect(sg); sg.connect(amp);
+    const sub = v.osc('sine', f * 0.5, t), sg = v.gain(0.2); sub.connect(sg); sg.connect(amp);
     if (p.wear > 0.05) {   // tape dust riding under the pad
       const n = v.noise('pink', t), bp = v.filter('bandpass', 2400, 0.4), ng = v.gain(p.wear * 0.016);
       n.connect(bp); bp.connect(ng); ng.connect(amp);
@@ -140,8 +140,8 @@ const ghostchoir = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const amp = swellAmp(v, t, a * 0.24 * p.level, 0.7 + p.swell * 2.8);
-    const lp = v.filter('lowpass', clamp(5200 * Math.pow(0.16, p.distance), 500, 6000), 0.5); lp.connect(amp);
+    const amp = swellAmp(v, t, a * 0.24 * p.level, 0.55 + p.swell * 2.2);
+    const lp = v.filter('lowpass', clamp(6400 * Math.pow(0.2, p.distance), 600, 7500), 0.5); lp.connect(amp);
     // two detuned saw "throats" through slowly drifting oo->ah formants; haunt widens the drift + detune
     const sum = v.gain(0.5);   // feeds the formant bank only; formants feed lp
     [-1, 1].forEach(s => {
@@ -180,7 +180,7 @@ const rustedbell = {
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
     const amp = v.gain(0); v.amps.push(amp.gain); amp.connect(v.out);
-    const lp = v.filter('lowpass', clamp(6500 * Math.pow(0.18, p.rust), 600, 7000), 0.5); lp.connect(amp);
+    const lp = v.filter('lowpass', clamp(8000 * Math.pow(0.22, p.rust), 700, 9000), 0.5); lp.connect(amp);
     const ring = 1.2 + p.ring * 6.5;
     // inharmonic partials, each slightly mistuned by rust; upper partials die first
     const parts = [[0.5, 0.5 + p.hollow * 0.4, 1.15], [1, 1, 1], [2.02, 0.42, 0.62], [2.74, 0.3, 0.45], [3.76, 0.18, 0.3], [5.43, 0.1, 0.18]];
@@ -247,8 +247,8 @@ const swaypad = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const amp = swellAmp(v, t, a * 0.19 * p.level, 0.9 + p.soft * 2.2);
-    const lp = v.filter('lowpass', clamp(3400 * Math.pow(0.16, p.soft) + f, 320, 5000), 0.55); lp.connect(amp);
+    const amp = swellAmp(v, t, a * 0.19 * p.level, 0.7 + p.soft * 1.9);
+    const lp = v.filter('lowpass', clamp(4600 * Math.pow(0.2, p.soft) + f, 380, 6200), 0.55); lp.connect(amp);
     v.lfo(rand(0.025, 0.06), 240 + p.evolve * 760, lp.detune, t);      // the slow evolve
     const body = v.filter('peaking', 300, 0.9); body.gain.value = p.warmth * 4; body.connect(lp);
     [-1, 0, 1].forEach(i => {
@@ -282,9 +282,9 @@ const darksub = {
     const s = v.osc('sine', f * 0.5, t), sg = v.gain(0.55 + p.weight * 0.55); s.connect(sg); sg.connect(hp);
     // a breath of saw + saturation so the note reads on a phone speaker, kept dark
     const saw = v.osc('sawtooth', f, t);
-    const lp = v.filter('lowpass', 140 + p.edge * 900, 1.4);
+    const lp = v.filter('lowpass', 200 + p.edge * 1200, 1.2);
     const sh = v.node(ctx.createWaveShaper()); sh.curve = satCurve(ctx, 1 + p.growl * 4);
-    const eg = v.gain(0.05 + p.edge * 0.16);
+    const eg = v.gain(0.08 + p.edge * 0.22);   // [Redesign] edge harmonic so the sub reads on a phone
     saw.connect(eg); eg.connect(lp); lp.connect(sh); sh.connect(hp);
     v.lfo(rand(0.06, 0.14), p.growl * 500, lp.detune, t);
     if (p.glide > 0.03) {   // pitch settles in from a touch flat, like a heavy string
@@ -307,8 +307,8 @@ const darkvox = {
   ],
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
-    const amp = swellAmp(v, t, a * 0.21 * p.level, 0.6 + p.swell * 2.4);
-    const lp = v.filter('lowpass', clamp(4200 * Math.pow(0.2, p.hollow), 500, 5000), 0.5); lp.connect(amp);
+    const amp = swellAmp(v, t, a * 0.21 * p.level, 0.5 + p.swell * 2);
+    const lp = v.filter('lowpass', clamp(5400 * Math.pow(0.24, p.hollow), 600, 6500), 0.5); lp.connect(amp);
     const sum = v.gain(0.5);
     [-6, 6].forEach(det => {
       const o = v.osc('sawtooth', f, t); o.detune.value = det;
@@ -381,7 +381,7 @@ const vhskeys = {
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
     const amp = v.gain(0); v.amps.push(amp.gain); amp.connect(v.out);
-    const lp = v.filter('lowpass', clamp(5200 * Math.pow(0.16, p.soft), 500, 6000), 0.5); lp.connect(amp);
+    const lp = v.filter('lowpass', clamp(6600 * Math.pow(0.2, p.soft), 600, 8000), 0.5); lp.connect(amp);
     // worn electric-piano stack: fundamental + tine partial, pitch sagging like bad tracking
     const w = wave(ctx, 'vhskeys', [1, 0.42, 0.2, 0.1, 0.05, 0.025]);
     const o = v.osc(w, f, t), og = v.gain(0.8); o.connect(og); og.connect(lp);

@@ -1,8 +1,8 @@
 // effects.js - the tape studio's effect rack. Every effect: create(ctx, params, env) -> {input, output, set(id, v), dispose(), transport?(playing, t)}
 // env: { bpm() -> number }. All effects are native Web Audio nodes (no worklets), so they run everywhere and render offline.
-import { clamp, dbToGain, satCurve, noiseBuffer, disconnectAll, cached, sp, krateFilter } from './util.js?v=11';
-import { makeIR, irPlan, hasIR, REVERB_TYPES } from './reverb.js?v=11';
-import { ensureIR } from './assets.js?v=11';
+import { clamp, dbToGain, satCurve, noiseBuffer, disconnectAll, cached, sp, krateFilter } from './util.js?v=14';
+import { makeIR, irPlan, hasIR, REVERB_TYPES } from './reverb.js?v=14';
+import { ensureIR } from './assets.js?v=14';
 
 const P = (id, name, min, max, def, unit = '', extra = {}) => ({ id, name, min, max, default: def, unit, ...extra });
 
@@ -114,7 +114,7 @@ function makeReverb(ctx, p, env = {}) {
   const pre = ctx.createDelay(1); pre.delayTime.value = 0;      // pre-delay is baked into the IR; kept for shimmer feed
   const sum = ctx.createGain();                                 // convolver input (dry feed + shimmer feedback)
   const rooms = ctx.createGain();                               // every convolver (the current room, and the old one while it fades)
-  const out = ctx.createGain();
+  const out = ctx.createGain(); out.gain.value = 0.72;   // [Redesign] unit-energy IR: wet RMS ~= dry RMS, so sends/inserts washed. -2.9 dB wet.
   io.input.connect(sum); rooms.connect(out);
   let conv = null, convGain = null, want = '', disposed = false, ready = Promise.resolve();
   const opts = () => ({ size: p.size, tone: p.tone, preDelay: p.preDelay, light: !!env.irLight });
@@ -156,13 +156,13 @@ function makeReverb(ctx, p, env = {}) {
   const shimmer = (v, t = ctx.currentTime) => {
     if (env.irLight) return;                     // the light room has no shimmer
     if (v > 0 && !sh) {
-      sh = octaveUp(ctx); shHp = krateFilter(ctx.createBiquadFilter()); shHp.type = 'highpass'; shHp.frequency.value = 500; shHp.Q.value = -3.01;
-      const lp = krateFilter(ctx.createBiquadFilter()); lp.type = 'lowpass'; lp.frequency.value = 7000; lp.Q.value = -3.01; shHp._lp = lp;
+      sh = octaveUp(ctx); shHp = krateFilter(ctx.createBiquadFilter()); shHp.type = 'highpass'; shHp.frequency.value = 650; shHp.Q.value = -3.01;
+      const lp = krateFilter(ctx.createBiquadFilter()); lp.type = 'lowpass'; lp.frequency.value = 6200; lp.Q.value = -3.01; shHp._lp = lp;
       shGain = ctx.createGain(); shGain.gain.value = 0;
       rooms.connect(sh.input); sh.output.connect(shHp);   // from the rooms only: the feedback tail stays outside the shimmer loop
       shHp.connect(lp); lp.connect(shGain); shGain.connect(sum);
     }
-    if (shGain) sp(shGain.gain, clamp(v, 0, 1) * 0.5, t, 0.05);
+    if (shGain) sp(shGain.gain, clamp(v, 0, 1) * 0.38, t, 0.05);   // [Redesign] shimmer feedback was glassy/metallic at 0.5
   };
   shimmer(p.shimmer, 0);
   return {
@@ -249,7 +249,7 @@ function makeEcho(ctx, p, env) {
   io.input.connect(mono); mono.connect(inL); mono.connect(inR);
   inL.connect(merge, 0, 0); inR.connect(merge, 0, 1);
   merge.connect(delay); delay.connect(hp); hp.connect(lp);
-  sat.connect(io.wet);
+  const wetTrim = ctx.createGain(); wetTrim.gain.value = 0.8; sat.connect(wetTrim); wetTrim.connect(io.wet);   // [Redesign] repeats sat level with the dry
   sat.connect(split); split.connect(swap, 0, 1); split.connect(swap, 1, 0); swap.connect(fb); fb.connect(delay);
   const wow = ctx.createOscillator(), flut = ctx.createOscillator(), wg = ctx.createGain(), fg = ctx.createGain();
   wow.frequency.value = 0.55; flut.frequency.value = 6.3; wow.connect(wg); flut.connect(fg); wg.connect(delay.delayTime); fg.connect(delay.delayTime);
@@ -257,7 +257,7 @@ function makeEcho(ctx, p, env) {
   const apply = (t = ctx.currentTime) => {
     const sec = clamp(p.beats * 60 / env.bpm(), 0.03, 5);
     sp(delay.delayTime, sec, t, 0.12);   // glides like a tape machine when tempo or time changes
-    sp(fb.gain, clamp(p.feedback, 0, 0.92) * 0.97, t, 0.03);
+    sp(fb.gain, clamp(p.feedback, 0, 0.92) * 0.88, t, 0.03);   // [Redesign] stored 0.62 now repeats like 0.55, not a wash
     sp(lp.frequency, 900 * Math.pow(9, p.tone), t, 0.03);
     const sg = clamp(p.smear || 0, 0, 1);   // [Pro upgrade 2] diffusion crossfade: dry (1-s) beside allpass branch (s)
     sp(smearDry.gain, 1 - sg, t, 0.03); sp(smearWet.gain, sg, t, 0.03);
@@ -270,7 +270,7 @@ function makeEcho(ctx, p, env) {
     input: io.input, output: io.output,
     set(k, v) { if (k === 'mix') io.setMix(v); else apply(); },
     retime() { apply(); },
-    dispose() { try { wow.stop(); flut.stop(); } catch (e) {} disconnectAll(io.input, io.output, io.dry, io.wet, mono, inL, inR, merge, delay, hp, lp, sat, fb, split, swap, wow, flut, wg, fg,
+    dispose() { try { wow.stop(); flut.stop(); } catch (e) {} disconnectAll(io.input, io.output, io.dry, io.wet, wetTrim, mono, inL, inR, merge, delay, hp, lp, sat, fb, split, swap, wow, flut, wg, fg,
       smearDry, smearWet, ...smearChain); },
   };
 }
@@ -279,8 +279,8 @@ function makeEcho(ctx, p, env) {
 function makeTape(ctx, p, env = {}) {
   const input = ctx.createGain(), output = ctx.createGain();
   const pre = ctx.createGain(), sat = ctx.createWaveShaper(), post = ctx.createGain();
-  const hp = krateFilter(ctx.createBiquadFilter()); hp.type = 'highpass'; hp.frequency.value = 45;
-  const head = krateFilter(ctx.createBiquadFilter()); head.type = 'peaking'; head.frequency.value = 110; head.Q.value = 1.1; head.gain.value = 1.5; // head bump
+  const hp = krateFilter(ctx.createBiquadFilter()); hp.type = 'highpass'; hp.frequency.value = 38;
+  const head = krateFilter(ctx.createBiquadFilter()); head.type = 'peaking'; head.frequency.value = 110; head.Q.value = 1.1; head.gain.value = 0.8; // head bump ([Redesign] was 1.5 dB: low-mid mud)
   const lp = krateFilter(ctx.createBiquadFilter()); lp.type = 'lowpass'; lp.Q.value = 0.5;
   const d = ctx.createDelay(0.1); d.delayTime.value = 0.012;
   const wow = ctx.createOscillator(), flut = ctx.createOscillator(), wg = ctx.createGain(), fg = ctx.createGain();
@@ -297,8 +297,8 @@ function makeTape(ctx, p, env = {}) {
     const drive = 1 + p.drive * 5;
     sp(pre.gain, drive * 0.5, t, 0.03);
     sat.curve = satCurve(ctx, 1.2 + p.drive * 1.5);
-    sp(post.gain, 1 / (0.5 * drive) * (1 + p.drive * 0.25) * 0.9, t, 0.03);   // sat is unity for small signals
-    sp(lp.frequency, 16000 * Math.pow(0.22, p.age), t, 0.03);
+    sp(post.gain, 1 / (0.5 * drive) * (1 + p.drive * 0.25), t, 0.03);   // [Redesign] was *0.9: the insert (and the master tape) silently lost ~2.6 dB
+    sp(lp.frequency, 17500 * Math.pow(0.3, p.age), t, 0.03);
     sp(wg.gain, p.wow * 0.0028, t, 0.05); sp(fg.gain, p.flutter * 0.00018, t, 0.05);
     if (hissSrc) sp(hissG.gain, hissLevel(), t, 0.1);
   };
@@ -326,7 +326,8 @@ function makeChorus(ctx, p) {
   const dl = ctx.createDelay(0.1), dr = ctx.createDelay(0.1), m = ctx.createChannelMerger(2);
   dl.delayTime.value = 0.011; dr.delayTime.value = 0.016;
   const lfo = ctx.createOscillator(), gl = ctx.createGain(), gr = ctx.createGain();
-  io.input.connect(mono); mono.connect(dl); mono.connect(dr); dl.connect(m, 0, 0); dr.connect(m, 0, 1); m.connect(io.wet);
+  const wetTrim = ctx.createGain(); wetTrim.gain.value = 0.82;
+  io.input.connect(mono); mono.connect(dl); mono.connect(dr); dl.connect(m, 0, 0); dr.connect(m, 0, 1); m.connect(wetTrim); wetTrim.connect(io.wet);
   lfo.connect(gl); lfo.connect(gr); gl.connect(dl.delayTime); gr.connect(dr.delayTime); lfo.start();
   const apply = (t = ctx.currentTime) => {
     sp(lfo.frequency, p.rate, t, 0.05);
@@ -334,7 +335,7 @@ function makeChorus(ctx, p) {
   };
   apply(0);
   return { input: io.input, output: io.output, set(k, v) { if (k === 'mix') io.setMix(v); else apply(); },
-    dispose() { try { lfo.stop(); } catch (e) {} disconnectAll(io.input, io.output, io.dry, io.wet, mono, dl, dr, m, lfo, gl, gr); } };
+    dispose() { try { lfo.stop(); } catch (e) {} disconnectAll(io.input, io.output, io.dry, io.wet, wetTrim, mono, dl, dr, m, lfo, gl, gr); } };
 }
 
 // ---------- filter with slow motion ----------
@@ -362,7 +363,10 @@ function makeEq(ctx, p) {
 function makeGlue(ctx, p) {
   const c = ctx.createDynamicsCompressor(), g = ctx.createGain();
   c.attack.value = 0.03; c.release.value = 0.4; c.knee.value = 12; c.connect(g);
-  const apply = (t = ctx.currentTime) => { sp(c.threshold, p.threshold, t, 0.03); sp(c.ratio, p.ratio, t, 0.03); sp(g.gain, dbToGain(p.makeup), t, 0.03); };
+  // [Redesign] Chromium adds hidden auto-makeup (~+2.8 dB at -19/2.2, measured); subtract an estimate so
+  // adding Soft Glue at makeup 0 glues instead of just getting louder.
+  const autoMakeup = () => Math.max(0, (-p.threshold) * (1 - 1 / Math.max(1, p.ratio)) * 0.27);
+  const apply = (t = ctx.currentTime) => { sp(c.threshold, p.threshold, t, 0.03); sp(c.ratio, p.ratio, t, 0.03); sp(g.gain, dbToGain(p.makeup - autoMakeup()), t, 0.03); };
   apply(0);
   return { input: c, output: g, set() { apply(); }, dispose() { disconnectAll(c, g); } };
 }

@@ -1,7 +1,7 @@
 // reverb.js - impulse responses for the tape studio, synthesized from shaped noise (no samples).
 // Characters: plate, spring, room, hall, cathedral, reverse, infinite. Generated once per (sampleRate, settings) and cached.
 // Every IR is normalized to unit energy per channel, and the lows under ~120 Hz are thinned so reverb never turns to mud.
-import { rng } from './util.js?v=11';
+import { rng } from './util.js?v=14';
 
 export const REVERB_TYPES = [
   { value: 'plate',     label: 'Plate' },
@@ -16,13 +16,13 @@ export const REVERB_TYPES = [
 // rt: seconds to fall 60 dB. len: IR length. pre: pre-delay. damp: how fast highs die (0 bright .. 1 dark).
 // er: early reflection count. swell: onset swell time. hp: low cut of the tail (Hz). lp: starting high cut (Hz).
 const BASE = {
-  plate:     { rt: 2.8, len: 3.6,  pre: 0.004, damp: 0.30, er: 0,  swell: 0.004, hp: 160, lp: 12000 },
+  plate:     { rt: 2.8, len: 3.6,  pre: 0.004, damp: 0.28, er: 0,  swell: 0.004, hp: 170, lp: 13500 },
   spring:    { rt: 2.2, len: 2.8,  pre: 0.010, damp: 0.35, er: 0,  swell: 0.002, hp: 220, lp: 4800, spring: true },
   room:      { rt: 0.9, len: 1.3,  pre: 0.003, damp: 0.60, er: 10, swell: 0.003, hp: 120, lp: 9000 },
-  hall:      { rt: 3.6, len: 4.6,  pre: 0.022, damp: 0.50, er: 7,  swell: 0.030, hp: 120, lp: 10000 },
-  cathedral: { rt: 7.5, len: 9.0,  pre: 0.045, damp: 0.58, er: 6,  swell: 0.160, hp: 110, lp: 8500 },
+  hall:      { rt: 3.6, len: 4.6,  pre: 0.022, damp: 0.45, er: 7,  swell: 0.030, hp: 150, lp: 11200 },   // [Redesign] tail lows thinned, a little more sky
+  cathedral: { rt: 7.5, len: 9.0,  pre: 0.045, damp: 0.54, er: 6,  swell: 0.160, hp: 135, lp: 9300 },
   reverse:   { rt: 2.4, len: 2.4,  pre: 0.0,   damp: 0.35, er: 0,  swell: 0.004, hp: 160, lp: 10000, reverse: true },
-  infinite:  { rt: 28,  len: 16,   pre: 0.030, damp: 0.40, er: 0,  swell: 0.400, hp: 140, lp: 9000 },
+  infinite:  { rt: 28,  len: 16,   pre: 0.030, damp: 0.38, er: 0,  swell: 0.400, hp: 155, lp: 9800 },
 };
 
 // Length caps. 6 s is plenty for every room (a 7.5 s cathedral is ~44 dB down at 6 s; the cap ends it with a gentle

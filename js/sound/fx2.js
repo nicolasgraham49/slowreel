@@ -20,11 +20,11 @@ export const FX2 = [
     E('every', 'Every', [opt('0', 'Off'), opt('1', '1 bar'), opt('2', '2 bars'), opt('4', '4 bars'), opt('8', '8 bars')], '4'),
     P('length', 'Length', 0.25, 4, 1, 'beats'), P('tone', 'Darken', 0, 1, 0.6) ] },
   { id: 'crusher', name: 'Bitcrusher', params: [
-    P('bits', 'Bits', 1, 16, 6, '', { step: 1 }), P('downsample', 'Downsample', 1, 32, 6, 'x', { step: 1 }), P('mix', 'Mix', 0, 1, 0.8) ] },
+    P('bits', 'Bits', 1, 16, 8, '', { step: 1 }), P('downsample', 'Downsample', 1, 32, 4, 'x', { step: 1 }), P('mix', 'Mix', 0, 1, 0.5) ] },
   { id: 'autofilter', name: 'Auto Filter', params: [
     E('mode', 'Mode', [opt('lowpass', 'Low-pass'), opt('highpass', 'High-pass'), opt('bandpass', 'Band-pass')], 'lowpass'),
     E('rate', 'Sweep', SWEEPS, '4'), P('cutoff', 'Cutoff', 60, 12000, 900, 'Hz', { scale: 'log' }), P('depth', 'Depth', 0, 1, 0.6),
-    P('resonance', 'Resonance', 0.1, 12, 2), E('shape', 'Shape', [opt('sine', 'Sine'), opt('triangle', 'Triangle')], 'sine') ] },
+    P('resonance', 'Resonance', 0.1, 12, 1.2), E('shape', 'Shape', [opt('sine', 'Sine'), opt('triangle', 'Triangle')], 'sine') ] },
   // [Dark Ambient] cavern reverb, slow tremolo, underwater low-pass (bit-crush dust = the crusher above,
   // gentle settings: bits 8-10, downsample 3-5, mix ~0.35)
   { id: 'cavern', name: 'Cavern', params: [
@@ -34,7 +34,29 @@ export const FX2 = [
   { id: 'underwater', name: 'Underwater', params: [
     P('depth', 'Depth', 0, 1, 0.55), P('motion', 'Motion', 0, 1, 0.4), P('rate', 'Rate', 0.02, 1, 0.09, 'Hz', { scale: 'log' }) ] },
   { id: 'widener', name: 'Stereo Widener', params: [
-    P('width', 'Width', 0, 2, 1.5), P('haas', 'Spread', 0, 1, 0.25), P('bassMono', 'Mono below', 20, 400, 120, 'Hz', { scale: 'log' }) ] },
+    P('width', 'Width', 0, 2, 1.35), P('haas', 'Spread', 0, 1, 0.18), P('bassMono', 'Mono below', 20, 400, 120, 'Hz', { scale: 'log' }),
+    P('mix', 'Mix', 0, 1, 1) ] },
+  // [Redesign 2026-12-29] Halo/Vast/Worn/Freeze/Ensemble/Warmth were built in Ambient Max but never
+  // registered here, so createFx2() returned null and they silently bypassed everywhere (rack showed 16,
+  // not 22). Registered now with defaults that bloom without washing: mixes ~0.3, capped feedback.
+  { id: 'halo', name: 'Halo Shimmer', params: [
+    E('shift', 'Shift', [opt('12', 'Octave up'), opt('7', 'Fifth up'), opt('5', 'Fourth up'), opt('-12', 'Octave down')], '12'),
+    P('size', 'Size', 0, 1, 0.55), P('tone', 'Tone', 0, 1, 0.5), P('feedback', 'Feedback', 0, 1, 0.45), P('mix', 'Mix', 0, 1, 0.32) ] },
+  { id: 'vastverb', name: 'Vast Verb', params: [
+    P('size', 'Size', 0, 1, 0.6), P('decay', 'Decay', 0, 1, 0.55), P('tone', 'Tone', 0, 1, 0.5),
+    P('predelay', 'Pre-delay', 0, 0.25, 0.04, 's'), P('mix', 'Mix', 0, 1, 0.3) ] },
+  { id: 'worntape', name: 'Worn Tape', params: [
+    P('wow', 'Wow', 0, 1, 0.45), P('flutter', 'Flutter', 0, 1, 0.3), P('drive', 'Drive', 0, 1, 0.35),
+    P('wear', 'Wear', 0, 1, 0.4), P('mix', 'Mix', 0, 1, 0.55) ] },
+  { id: 'freezeverb', name: 'Freeze Verb', params: [
+    P('size', 'Size', 0, 1, 0.6), P('decay', 'Decay', 0, 1, 0.6), P('tone', 'Tone', 0, 1, 0.5),
+    P('freeze', 'Freeze', 0, 1, 0, '', { type: 'toggle' }), P('mix', 'Mix', 0, 1, 0.35) ] },
+  { id: 'ensemble', name: 'Ensemble Chorus', params: [
+    P('rate', 'Rate', 0.05, 2, 0.55, 'Hz'), P('depth', 'Depth', 0, 1, 0.5), P('warmth', 'Warmth', 0, 1, 0.5),
+    P('mix', 'Mix', 0, 1, 0.35) ] },
+  { id: 'warmth', name: 'Warmth', params: [
+    E('flavour', 'Flavour', [opt('round', 'Round'), opt('thick', 'Thick'), opt('grit', 'Grit')], 'round'),
+    P('drive', 'Drive', 0, 1, 0.4), P('tone', 'Tone', 0, 1, 0.55), P('mix', 'Mix', 0, 1, 0.45) ] },
 ];
 const DEFS = Object.fromEntries(FX2.map(e => [e.id, e]));
 export const FX2_IDS = FX2.map(e => e.id);
@@ -240,7 +262,7 @@ function makeCavern(ctx, p) {
     const dl = ctx.createDelay(0.6), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     const inj = ctx.createGain(), tap = ctx.createGain();
     lp.type = 'lowpass'; lp.Q.value = -3.01;
-    inj.gain.value = i % 2 ? -1 : 1; tap.gain.value = i < 2 ? 0.42 : -0.42;
+    inj.gain.value = i % 2 ? -1 : 1; tap.gain.value = i < 2 ? 0.36 : -0.36;
     hp.connect(inj); inj.connect(dl); dl.connect(lp); lp.connect(g); lp.connect(mixN); mixN.connect(g); g.connect(dl);
     lp.connect(tap); tap.connect(io.wet);
     return { dl, lp, g, d };
@@ -320,7 +342,7 @@ function makeFdn(ctx, { lines = 4, base, maxDelay = 0.9 }) {
     hp.connect(tap); tap.connect(i % 2 ? wetR : wetL);
     return { dl, lp, hp, g, d };
   });
-  const merge = ctx.createChannelMerger(2), wet = ctx.createGain();
+  const merge = ctx.createChannelMerger(2), wet = ctx.createGain(); wet.gain.value = 0.78;   // [Redesign] FDN wet sat on top of the dry; -2.2 dB
   wetL.connect(merge, 0, 0); wetR.connect(merge, 0, 1); merge.connect(wet);
   return { input, wet, lines: ls,
     tune({ scale, toneHz, rt, t = ctx.currentTime, fbCap = 0.94 }) {
@@ -376,9 +398,9 @@ function makeHalo(ctx, p, env) {
     fdn.wet.connect(shifter.input); shifter.output.connect(fbLp); fbLp.connect(fbG); fbG.connect(fdn.input);
   };
   const apply = (t = ctx.currentTime) => {
-    fdn.tune({ scale: 0.7 + p.size * 2.4, toneHz: 2600 + p.tone * 4200, rt: 2.2 + p.feedback * 7, t });
-    if (fbLp) sp(fbLp.frequency, 2400 + p.tone * 3800, t, 0.05);
-    if (fbG) sp(fbG.gain, clamp(p.feedback, 0, 1) * 0.62, t, 0.06);   // feedback capped: halo, never runaway
+    fdn.tune({ scale: 0.7 + p.size * 2.4, toneHz: 2200 + p.tone * 3400, rt: 2 + p.feedback * 5.5, t });
+    if (fbLp) sp(fbLp.frequency, 2100 + p.tone * 3000, t, 0.05);
+    if (fbG) sp(fbG.gain, clamp(p.feedback, 0, 1) * 0.5, t, 0.06);   // feedback capped: halo, never runaway (was 0.62: glassy buildup)
   };
   buildFeedback(); apply(0);
   return { input: io.input, output: io.output,
@@ -404,7 +426,7 @@ function makeVastVerb(ctx, p, env) {
   });
   const apply = (t = ctx.currentTime) => {
     sp(pre.delayTime, clamp(p.predelay, 0, 0.25), t, 0.04);
-    fdn.tune({ scale: 0.55 + p.size * 3.4, toneHz: 1800 + p.tone * 5200, rt: 1.6 + p.decay * 13, t });
+    fdn.tune({ scale: 0.55 + p.size * 3.4, toneHz: 1700 + p.tone * 4600, rt: 1.4 + p.decay * 8, t });   // [Redesign] rt was up to 14.6 s: endless wash
   };
   apply(0);
   return { input: io.input, output: io.output,
@@ -469,7 +491,7 @@ function makeFreezeVerb(ctx, p, env) {
     const frozen = p.freeze >= 0.5;
     sp(inG.gain, frozen ? 0 : 0.9, t, 0.045);   // click-free capture: new sound stops entering
     fdn.tune({ scale: 0.65 + p.size * 2.6, toneHz: (1900 + p.tone * 4600) * (frozen ? 1.25 : 1),
-      rt: frozen ? 240 : 1.5 + p.decay * 9, t, fbCap: frozen ? 0.997 : 0.94 });
+      rt: frozen ? 240 : 1.4 + p.decay * 7, t, fbCap: frozen ? 0.995 : 0.94 });
   };
   apply(0);
   return { input: io.input, output: io.output,
@@ -500,7 +522,7 @@ function makeEnsemble(ctx, p, env) {
   const apply = (t = ctx.currentTime) => {
     const mix = clamp(p.mix, 0, 1);
     sp(io.dry.gain, Math.cos(mix * Math.PI / 2) ** 0.6, t, 0.03);
-    sp(wetG.gain, Math.sin(mix * Math.PI / 2) * 0.9, t, 0.03);
+    sp(wetG.gain, Math.sin(mix * Math.PI / 2) * 0.75, t, 0.03);   // [Redesign] ensemble wet was louder than the dry it decorates
     for (const q of parts) {
       sp(q.lfo.frequency, clamp(p.rate, 0.05, 2), t, 0.08);
       sp(q.lg.gain, clamp(p.depth, 0, 1) * 0.0021, t, 0.08);
@@ -537,7 +559,7 @@ function makeWarmth(ctx, p) {
     sh.curve = curve();
     const drive = 1 + clamp(p.drive, 0, 1) * 1.7;
     sp(driveG.gain, drive, t, 0.04);
-    sp(makeup.gain, 1 / Math.sqrt(drive), t, 0.04);
+    sp(makeup.gain, 0.82 / Math.sqrt(drive), t, 0.04);   // parallel saturation adds energy; keep it honest
     sp(tilt.gain, (clamp(p.tone, 0, 1) - 0.5) * 7, t, 0.04);
     sp(lp.frequency, 6500 + clamp(p.tone, 0, 1) * 5200, t, 0.04);
   };

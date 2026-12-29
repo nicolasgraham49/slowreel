@@ -6,7 +6,7 @@
 // answer a held note with the pedal down. 100% Web Audio synthesis - no samples, ever (Nicolas's hard rule).
 // Same definition format as instruments.js: {id, name, kind, maxVoices, params, macros, presets, voice(...)}.
 // Integrator: instruments.js registers SOUL_SOUNDS with region 'Soul', first family in the library.
-import { clamp, mtof, rng, wave, noiseBuffer, disconnectAll, release as relParam } from './util.js?v=11';
+import { clamp, mtof, rng, wave, noiseBuffer, disconnectAll, release as relParam } from './util.js?v=14';
 
 const P = (id, name, min, max, def, extra = {}) => ({ id, name, min, max, default: def, unit: '', ...extra });
 const keyScale = (midi, per = 24) => Math.pow(2, (60 - midi) / per);
@@ -68,16 +68,16 @@ const snowpiano = {
     const hum = env.hum || null; v.humUsed = !!hum;
     const hd = hum ? hum.detune : 0, hNext = hum ? hum.next : () => 0.5;
     // the blanket: a lowpass roof that starts low and settles lower - harder playing lifts it a little, never off
-    const roof = clamp(f * (1.5 + (1 - p.felt) * 3.2) * (0.55 + vel * 0.6), 320, 4200) * (hum ? hum.cutoffMul : 1);
+    const roof = clamp(f * (2.3 + (1 - p.felt) * 4.6) * (0.68 + vel * 0.55), 420, 5600) * (hum ? hum.cutoffMul : 1);   // [Redesign] roof was ~2.2f (575 Hz at C4): snowfall, not a pillow over the piano
     const lp = v.filter('lowpass', roof, 0.5);
-    const body = v.filter('peaking', 320, 0.9); body.gain.value = p.warmth * 5;   // the wooden body under the note
+    const body = v.filter('peaking', 320, 0.9); body.gain.value = p.warmth * 3.4;   // the wooden body under the note ([Redesign] was +2.75 dB mud)
     const amp = v.gain(0); v.amps.push(amp.gain);
     lp.connect(body); body.connect(amp); amp.connect(v.out);
     // the string itself: a dark piano partial stack, two layers a breath apart (an old piano, loved)
     const w = wave(ctx, 'piano', [1, 0.5, 0.26, 0.15, 0.08, 0.05, 0.03, 0.018]);
     const A = v.osc(w, f, t), B = v.osc(w, f, t); A.detune.value = hd; B.detune.value = 3.5 + hd;
     const gB = v.gain(0.4); A.connect(lp); B.connect(gB); gB.connect(lp);
-    const sub = v.osc('sine', f * 0.5, t); sub.detune.value = hd; const gS = v.gain(p.warmth * 0.22); sub.connect(gS); gS.connect(lp);   // weight below low notes
+    const sub = v.osc('sine', f * 0.5, t); sub.detune.value = hd; const gS = v.gain(p.warmth * 0.16); sub.connect(gS); gS.connect(lp);   // weight below low notes
     // the felt hammer: a soft thump you feel more than hear, gone before the note blooms
     const n = v.noise('white', t), bp = v.filter('bandpass', clamp(f * 1.2, 200, 1400), 1.2), hg = v.gain(0);
     n.connect(bp); bp.connect(hg); hg.connect(v.out);
@@ -86,7 +86,7 @@ const snowpiano = {
     // sympathetic strings: the 2nd and 3rd partials and the fifth above wake slowly and answer the note -
     // this late, quiet bloom is the part that aches. It swells AFTER the attack, like the room answering.
     if (p.bloom > 0.01) {
-      const res = [[2, 0.16], [3.01, 0.09], [1.5, 0.11]];
+      const res = [[2, 0.2], [3.01, 0.12], [1.5, 0.13]];
       for (const [r, lv] of res) {
         if (f * r > 12000) continue;
         const o = v.osc('sine', f * r, t); o.detune.value = hd; const g = v.gain(0); o.connect(g); g.connect(amp);

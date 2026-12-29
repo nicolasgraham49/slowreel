@@ -2,7 +2,7 @@
 // Same definition format as instruments.js: {id, name, kind:'synth', maxVoices, params:[...], macros:[ids], presets:[{id,name,params}],
 // voice(ctx, env, P, midi, vel, t)} -> voice {out, release(t), stop(t), kill(t), endTime, nodes, dead}.
 // Integrator: INSTRUMENTS.push(...SYNTHS) and INSTRUMENT_MAP[d.id] = d (or spread both lists) - nothing else is needed.
-import { clamp, mtof, rng, noiseBuffer, satCurve, cached, disconnectAll, release as relParam } from './util.js?v=11';
+import { clamp, mtof, rng, noiseBuffer, satCurve, cached, disconnectAll, release as relParam } from './util.js?v=14';
 
 const P = (id, name, min, max, def, extra = {}) => ({ id, name, min, max, default: def, unit: '', ...extra });
 const ENUM = (id, name, options, def) => ({ id, name, min: 0, max: options.length - 1, default: def, unit: '', type: 'enum', options });
@@ -88,7 +88,7 @@ const supersaw = {
   voice(ctx, env, p, midi, vel, t) {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel);
     const spread = 4 + p.detune * 42;   // cents at the outer saws
-    const lp = v.filter('lowpass', 400, 0.5 + p.resonance * 7), hp = v.filter('highpass', 70, 0.6), amp = v.gain(0); v.amps.push(amp.gain);
+    const lp = v.filter('lowpass', 400, 0.5 + p.resonance * 5), hp = v.filter('highpass', 85, 0.6), amp = v.gain(0); v.amps.push(amp.gain);
     const groups = [v.pan(-p.width * 0.85), v.pan(0), v.pan(p.width * 0.85)];
     const gsum = groups.map(() => v.gain(1));
     groups.forEach((g, i) => { gsum[i].connect(g); g.connect(lp); });
@@ -97,7 +97,7 @@ const supersaw = {
       const s = v.osc('sawtooth', f, t); s.detune.value = o * spread + rand(-1.5, 1.5);
       s.connect(gsum[i === 3 ? 1 : (i % 2 ? 0 : 2)]); oscs.push(s);
     });
-    gsum[1].gain.value = 0.55;   // center saw a bit under the sides
+    gsum[1].gain.value = 0.72;   // center saw a bit under the sides ([Redesign] mono compatibility)
     if (p.sub > 0.01) { const s = v.osc('sine', f / 2, t), g = v.gain(p.sub * 1.6); s.connect(g); g.connect(hp); oscs.push(s); }
     lp.connect(hp); hp.connect(amp); amp.connect(v.out);
     const at = 0.01 + p.swell * p.swell * 3.2;
@@ -135,7 +135,7 @@ const analog = {
     const o2 = v.osc(mode === 'square' ? 'square' : mode === 'sub' ? 'square' : 'sawtooth', mode === 'sub' ? f / 2 : mode === 'fifth' ? f * 1.4983 : f, t);
     o1.detune.value = -p.detune * 9; o2.detune.value = p.detune * 9 + rand(-1, 1);
     const g1 = v.gain(0.5), g2 = v.gain(mode === 'fifth' ? 0.28 : 0.42);
-    const lp = v.filter('lowpass', 400, 0.6 + p.resonance * 13), hp = v.filter('highpass', 45, 0.6), amp = v.gain(0); v.amps.push(amp.gain);
+    const lp = v.filter('lowpass', 400, 0.6 + p.resonance * 8), hp = v.filter('highpass', 45, 0.6), amp = v.gain(0); v.amps.push(amp.gain);   // [Redesign] Q to 13.6 was a whistle
     o1.connect(g1); o2.connect(g2); g1.connect(lp); g2.connect(lp); lp.connect(hp); hp.connect(amp); amp.connect(v.out);
     // filter envelope (contour = decay time); resonance is compensated a little so it stays quiet
     const base = clamp(90 * Math.pow(70, p.cutoff) + f * 0.5, 60, 9000), peak = clamp(base * Math.pow(2, p.envAmt * 5.5 * (0.6 + vel * 0.4)), 60, 15000);
@@ -221,9 +221,9 @@ const lead = {
     const lp = v.filter('lowpass', 1000, 1.2), hp = v.filter('highpass', 90, 0.6), amp = v.gain(0); v.amps.push(amp.gain);
     for (const [o, g] of mix) { const gg = v.gain(g); o.connect(gg); gg.connect(lp); }
     lp.connect(hp); hp.connect(amp); amp.connect(v.out);
-    const cut = clamp(f * (1.5 + p.tone * 9) + 300, 300, 12000);
+    const cut = clamp(f * (1.9 + p.tone * 10) + 420, 380, 13000);
     lp.frequency.setValueAtTime(legato ? cut : cut * 1.6, t); lp.frequency.setTargetAtTime(cut, t, 0.12);
-    if (p.breath > 0.01) { const n = v.noise('pink', t), bp = v.filter('bandpass', clamp(f * 2, 600, 6000), 1.2), g = v.gain(p.breath * 0.35); n.connect(bp); bp.connect(g); g.connect(amp); }
+    if (p.breath > 0.01) { const n = v.noise('pink', t), bp = v.filter('bandpass', clamp(f * 2, 600, 6000), 1.2), g = v.gain(p.breath * 0.5); n.connect(bp); bp.connect(g); g.connect(amp); }
     // delayed vibrato
     if (p.vibrato > 0.01) {
       const vg = v.lfo(rand(4.8, 5.6), 1, oscs.map(o => o.detune), t);
@@ -255,8 +255,8 @@ const bass = {
     const sub = v.osc('sine', f, t), s1 = v.osc('sawtooth', f, t), s2 = v.osc('sawtooth', f, t);
     [sub, s1, s2].forEach(o => glideTo(o.frequency, from, f, t, gl));
     s1.detune.value = -p.detune * 18; s2.detune.value = p.detune * 18 + 0.5;
-    const sg = v.gain(p.sub * 0.9), wg = v.gain(0.42 * (1 - p.sub * 0.45));
-    const lp = v.filter('lowpass', 300, 0.7 + p.resonance * 11), drv = v.node(ctx.createWaveShaper()), hp = v.filter('highpass', 30, 0.7), amp = v.gain(0); v.amps.push(amp.gain);
+    const sg = v.gain(p.sub * 0.9), wg = v.gain(0.55 * (1 - p.sub * 0.4));   // [Redesign] saw harmonic reads on phone
+    const lp = v.filter('lowpass', 300, 0.7 + p.resonance * 7), drv = v.node(ctx.createWaveShaper()), hp = v.filter('highpass', 30, 0.7), amp = v.gain(0); v.amps.push(amp.gain);
     drv.curve = satCurve(ctx, 1 + p.drive * 4);
     s1.connect(wg); s2.connect(wg); wg.connect(lp); lp.connect(drv); sub.connect(sg); sg.connect(drv);
     const post = v.gain(1 / (1 + p.drive * 0.6)); drv.connect(post); post.connect(hp); hp.connect(amp); amp.connect(v.out);
@@ -316,7 +316,7 @@ const synthpluck = {
     const v = new Voice(ctx, env, t), f = mtof(midi), a = vel2amp(vel), ks = keyScale(midi, 22);
     const amp = v.gain(0); v.amps.push(amp.gain);
     const pan = v.pan(rand(-1, 1) * p.width * 0.7);
-    const lp = v.filter('lowpass', 2000, 0.7 + p.body * 8), hp = v.filter('highpass', 80, 0.6);
+    const lp = v.filter('lowpass', 2000, 0.7 + p.body * 4.5), hp = v.filter('highpass', 80, 0.6);
     lp.connect(hp); hp.connect(amp); amp.connect(pan); pan.connect(v.out);
     let dec;
     if (p.wave === 'string') {
@@ -384,7 +384,7 @@ const voxpad = {
     if (p.breath > 0.01) {
       const nz = v.noise('pink', t), bp = v.filter('bandpass', clamp(fq[1] * shift * 1.8, 900, 6000), 0.8), g = v.gain(p.breath * 0.5);
       nz.connect(bp); bp.connect(g); g.connect(sum);
-      const nz2 = v.filter('highpass', 5000, 0.5), g2 = v.gain(p.breath * 0.08); nz.connect(nz2); nz2.connect(g2); g2.connect(sum);
+      const nz2 = v.filter('highpass', 5000, 0.5), g2 = v.gain(p.breath * 0.13); nz.connect(nz2); nz2.connect(g2); g2.connect(sum);
     }
     const vib = v.lfo(rand(4.6, 5.4), 1, oscs.map(o => o.detune), t);
     vib.gain.setValueAtTime(0, t); vib.gain.linearRampToValueAtTime(9, t + 0.6);
