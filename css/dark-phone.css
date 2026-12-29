@@ -1,0 +1,70 @@
+/* dark-phone.css - [Dark Ambient + phone studio] Dec 28, 2026.
+   Phones are no longer turned away: a coarse-pointer small screen (or any window <= 760px) gets the
+   pocket studio - Listen / Pads / Make (thumb piano roll) / Dark (the Dark Ambient pack).
+   html.phone-mode is set by app.js so a phone in landscape (wide but short) still gets the pocket studio. */
+
+html.phone-mode body { overflow: auto; }
+html.phone-mode .app { display: none !important; }
+html.phone-mode .phone {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+           calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  min-height: 100dvh; max-width: 640px; margin: 0 auto; box-sizing: border-box;
+}
+html.phone-mode .pconly { display: none !important; }
+
+/* pocket studio pieces (also apply in the <=760px pocket layout from studio.css) */
+.phone .seg4 { grid-template-columns: repeat(4, 1fr); }
+.phone .seg .key { min-height: 48px; }                 /* thumb-sized tabs */
+.phone .ph-transport .key { height: 64px; }
+.phone .ph-tracks li .key { min-height: 48px; min-width: 72px; }
+.phone .pad-ctl select { height: 52px; font-size: 15px; }
+.phone .pad-ctl .key { height: 52px; min-width: 52px; font-size: 18px; }
+.phone .ph-big { width: 100%; min-height: 56px; font-size: 15px; justify-content: center; }
+.phone .ph-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.phone .ph-left { text-align: left; }
+.phone .ph-len { margin: 8px 0; }
+.phone .ph-len .key[aria-pressed="true"] {
+  background: linear-gradient(var(--key-lit-top), var(--key-lit-bot));
+  color: var(--key-lit-ink); box-shadow: var(--key-lit-shadow);
+}
+
+/* thumb piano roll: 16 beats wide, in-key rows, 46px cells, sticky note labels */
+.ph-roll-wrap {
+  overflow-x: auto; overflow-y: hidden; border-radius: 12px; background: var(--well);
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.55); -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+.ph-roll { display: grid; width: max-content; padding: 6px; gap: 3px; }
+.ph-roll .ph-cell {
+  width: 46px; height: 40px; border: 0; border-radius: 7px; padding: 0;
+  background: color-mix(in srgb, var(--panel) 72%, transparent);
+  box-shadow: inset 0 0 0 1px var(--seam); touch-action: manipulation; cursor: pointer;
+}
+.ph-roll .ph-cell.bar { background: color-mix(in srgb, var(--panel-hi) 80%, transparent); }
+.ph-roll .ph-cell.on { background: var(--c, var(--signal)); box-shadow: 0 0 10px -2px var(--c, var(--signal)); }
+.ph-roll .ph-cell:active { transform: scale(.94); }
+.ph-roll .ph-rowlab {
+  position: sticky; left: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
+  width: 46px; height: 40px; border-radius: 7px; background: var(--panel);
+  font: 700 11px/1 var(--f-mono); color: var(--ink-2); box-shadow: 0 0 0 1px var(--seam);
+}
+.ph-roll .ph-rowlab.root { color: var(--signal); }
+.ph-roll .ph-beatlab {
+  display: flex; align-items: center; justify-content: center; height: 22px;
+  font: 600 10px/1 var(--f-mono); color: var(--ink-3);
+}
+
+/* Dark Ambient pack picker */
+.ph-dark-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.ph-dark-card {
+  min-height: 76px; text-align: left; align-items: flex-start; justify-content: center;
+  flex-direction: column; gap: 3px; padding: 12px; border-radius: 12px;
+}
+.ph-dark-card strong { font: 700 15px/1.15 var(--f-sans); }
+.ph-dark-card span { font: 500 12px/1.3 var(--f-sans); color: var(--ink-3); }
+.ph-dark-card.on { box-shadow: var(--key-shadow), inset 0 -3px 0 var(--signal); }
+#ph-dark-tape { margin-top: 2px; }
+
+/* desktop: the Dark Ambient family reads first-class in the library picker */
+.inst-group .label { letter-spacing: .14em; }
