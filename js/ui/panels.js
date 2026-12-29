@@ -1,20 +1,22 @@
 // panels.js - the dock's Sound (instrument), Effects, Mixer and Keys panes, the song-clip editor and the
 // glowing Song Cloud window. Knob drags are live (engine.setParam) and land in undo history on release.
 import { S, on, emit, edit, begin, end, track, clipOf, clamp, bpb, isSongTrack, instDef, fxDef, optId, optName,
-  isSongParam, isEnum, isToggle, instValue, fxValue, songBeats, instGroups } from './state.js?v=11';
-import { h, icon, knob, fader, meter, fmt } from './controls.js?v=11';
-import { SONGS, getSong } from '../../lib/songs.js?v=11';
-import { TRACK_COLORS } from './sample-project.js?v=11';
-import { NOTE_NAMES, noteName, isBlack, inScale } from './theory.js?v=11';
-import { removeTrack } from './arrange.js?v=11';
-import { canvasSize } from './deck.js?v=11';
-import { ARP_PARAMS, arpSettings } from '../sound/arp.js?v=11';
-import { paulstretch } from '../sound/paulstretch.js?v=11';   // [Pro upgrade 5]
-import { encodeWav } from '../../lib/export.js?v=11';        // [Pro upgrade 5]
-import { addUserSongs } from '../../lib/user-songs.js?v=11'; // [Pro upgrade 5]
-import { createSamplerPanel } from './sampler-ui.js?v=11';
-import { mixUnit } from './rhythm.js?v=11';
-import { markManual, isManual } from './automix.js?v=11';
+  isSongParam, isEnum, isToggle, instValue, fxValue, songBeats, instGroups } from './state.js?v=14';
+import { h, icon, knob, fader, meter, fmt } from './controls.js?v=14';
+import { SONGS, getSong } from '../../lib/songs.js?v=14';
+import { TRACK_COLORS } from './sample-project.js?v=14';
+import { NOTE_NAMES, noteName, isBlack, inScale } from './theory.js?v=14';
+import { removeTrack } from './arrange.js?v=14';
+import { canvasSize } from './deck.js?v=14';
+import { ARP_PARAMS, arpSettings } from '../sound/arp.js?v=14';
+import { paulstretch } from '../sound/paulstretch.js?v=14';   // [Pro upgrade 5]
+import { encodeWav } from '../../lib/export.js?v=14';        // [Pro upgrade 5]
+import { addUserSongs } from '../../lib/user-songs.js?v=14'; // [Pro upgrade 5]
+import { createSamplerPanel } from './sampler-ui.js?v=14';
+import { mixUnit } from './rhythm.js?v=14';
+import { createKeyboard } from './keyboard.js?v=14';   // [Ambient Max] shared piano keyboard
+import { createLibrary } from './library.js?v=14';     // [Ambient Max] shared instrument browser
+import { markManual, isManual } from './automix.js?v=14';
 
 const panes = {};
 let mixRefs = { meters: {}, master: null }, cloudRef = null;
@@ -48,18 +50,9 @@ function renderSound() {
       h('p', { class: 'note-text', text: 'This track plays sections of Nico\'s songs. Add a clip from Nico\'s tapes on the right, then select it to set the start, fades, gain and speed under Notes.' })));
   } else {
     const def = instDef(t.instrument.id);
-    // cartridges: instrument picker
-    // cartridges grouped by family (Soul first - see LIBRARY_FAMILIES in sound/instruments.js)
-    const carts = h('div', { class: 'cart-groups', 'data-scroll': '' });
-    let ci = 0;
-    for (const g of instGroups()) {
-      const grid = h('div', { class: 'cartridges', role: 'group', 'aria-label': g.label === 'Slowreel' ? 'Instrument' : g.label + ' instruments' });
-      g.items.forEach(d => grid.append(h('button', { class: 'key cart', id: `inst-${d.id}`, 'aria-pressed': String(d.id === t.instrument.id), style: { '--c': TRACK_COLORS[ci++ % TRACK_COLORS.length] },
-        onclick: () => setInstrument(t, d) }, h('span', { class: 'sw' }), d.name)));
-      carts.append(h('div', {}, h('span', { class: 'label', text: g.label }), grid));
-    }
+    // [Ambient Max] shared library browser: families + search + favorites (blurbs/tags from the engine)
+    const carts = createLibrary({ idPrefix: 'inst', currentId: () => track()?.instrument.id, onPick: d => setInstrument(t, d) });
     rack.append(unit(['Instrument', h('span', { class: 'label', text: [def?.region, def?.kind].filter(Boolean).join(' · ') })], 'inst-unit', carts));
-    requestAnimationFrame(() => { const on = carts.querySelector('.cart[aria-pressed="true"]'); if (on && carts.scrollHeight > carts.clientHeight) carts.scrollTop = Math.max(0, on.getBoundingClientRect().top - carts.getBoundingClientRect().top - 30); });
     if (def) {
       const pre = h('div', { class: 'presets', role: 'group', 'aria-label': 'Presets' });
       def.presets.forEach(p => pre.append(h('button', { class: 'key', id: `preset-${p.id}`, 'aria-pressed': String(p.id === t.instrument.preset), text: p.name,
@@ -462,39 +455,41 @@ const tm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, 
 // ---------------------------------------------------------------- Keys (QWERTY)
 export const KEYMAP = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ';': 16, "'": 17 };
 const WHITE = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', "'"], BLACK = { w: 0, e: 1, t: 3, y: 4, u: 5, o: 7, p: 8 };
-let kbRef = null;
+let kbRef = null, deskKb = null;
 function renderKeys() {
   const el = panes.keys; el.textContent = '';
   const t = track();
-  const kb = h('div', { class: 'kb', style: { width: WHITE.length * 52 + 'px', '--c': t?.color || 'var(--signal)' }, role: 'group', 'aria-label': 'Keyboard' });
-  const base = 12 * (S.octave + 1);
-  WHITE.forEach((k, i) => { const m = base + KEYMAP[k];
-    kb.append(keyBtn(k, m, 'w', { left: i * 52 + 'px' })); });
-  Object.entries(BLACK).forEach(([k, after]) => { const m = base + KEYMAP[k];
-    kb.append(keyBtn(k, m, 'b', { left: (after + 1) * 52 - 17 + 'px' })); });
-  kbRef = kb;
+  // [Ambient Max] the shared BandLab-style piano: scrollable C2-C6, multi-touch/mouse chords,
+  // glissando, velocity by where on the key you press, scale highlight, labels toggle.
+  deskKb = createKeyboard({
+    id: 'desktop', whitePx: 54, startOctave: S.octave,
+    getScale: () => ({ key: S.project.key, scale: S.project.scale }),
+    onNoteOn: (m, vel) => emit('key-on-vel', { midi: m, vel }),
+    onNoteOff: m => emit('key-off', m),
+  });
+  kbRef = deskKb.el;
   const recBtn = h('button', { class: 'key signal rec', id: 'keys-rec', 'aria-pressed': String(S.rec), onclick: () => emit('toggle-rec') }, icon('rec'), S.rec ? 'Recording' : 'Record');
+  const toggle = (id, label, pressed, fn, title) => h('button', { class: 'key sm lit-on', id, 'aria-pressed': String(!!pressed), title,
+    onclick: e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on)); fn(on); } },
+    h('span', { class: 'led' }), label);
   const side = h('div', { class: 'qside' },
     h('div', { class: 'unit kside' },
       h('span', { class: 'label', text: 'Playing' }),
       h('strong', { class: 'kname', style: { '--c': t?.color }, text: t ? (isSongTrack(t) ? `${t.name} (song track, pick an instrument track)` : t.name) : 'No track' }),
       h('div', { class: 'oct' },
-        h('button', { class: 'key sm', id: 'oct-dn', 'aria-label': 'Octave down (Z)', onclick: () => { S.octave = clamp(S.octave - 1, 1, 7); renderKeys(); } }, 'Z  −'),
+        h('button', { class: 'key sm', id: 'oct-dn', 'aria-label': 'Octave down (Z)', onclick: () => { S.octave = clamp(S.octave - 1, 1, 6); deskKb.setOctave(S.octave); renderKeys(); } }, 'Z  −'),
         h('span', { class: 'mono', 'aria-live': 'polite', text: `Octave ${S.octave}` }),
-        h('button', { class: 'key sm', id: 'oct-up', 'aria-label': 'Octave up (X)', onclick: () => { S.octave = clamp(S.octave + 1, 1, 7); renderKeys(); } }, '+  X')),
+        h('button', { class: 'key sm', id: 'oct-up', 'aria-label': 'Octave up (X)', onclick: () => { S.octave = clamp(S.octave + 1, 1, 6); deskKb.setOctave(S.octave); renderKeys(); } }, '+  X')),
       knob({ id: 'vel', name: 'Velocity', min: 0.1, max: 1, default: 0.75 }, { value: S.vel, size: 'sm', idPrefix: 'keys', onInput: v => { S.vel = v; }, onCommit: v => { S.vel = v; } }),
+      toggle('keys-sustain', 'Sustain pedal', S.sustainOn, on => emit('set-sustain', on), 'Hold notes after you let go, like a piano pedal'),
+      toggle('keys-quantize', 'Quantize', S.recQuantize, on => emit('set-quantize', on), 'Snap recorded notes to the half beat'),
+      toggle('keys-labels', 'Note labels', deskKb.labels(), on => deskKb.setLabels(on), 'Show note names on the keys'),
       recBtn),
-    h('p', {}, 'Play with ', h('span', { class: 'kbd', text: 'A' }), ' to ', h('span', { class: 'kbd', text: '\'' }), ' (white) and ', h('span', { class: 'kbd', text: 'W E T Y U O P' }),
-      ' (black). ', h('span', { class: 'kbd', text: 'R' }), ' records into a new clip on this track while the tape runs.'));
+    h('p', {}, 'Play the piano with mouse or touch (press low on a key for more velocity, slide for glissando), or ',
+      h('span', { class: 'kbd', text: 'A' }), ' to ', h('span', { class: 'kbd', text: '\'' }), ' (white) and ', h('span', { class: 'kbd', text: 'W E T Y U O P' }),
+      ' (black). Dots mark notes in the tape key. ', h('span', { class: 'kbd', text: 'R' }), ' records into a new clip on this track while the tape runs.'));
   const hint = side.querySelector('p'); side.removeChild(hint);
-  el.append(h('div', { class: 'qwerty', 'data-scroll': '' }, h('div', { class: 'kcol' }, kb, hint), side));
+  el.append(h('div', { class: 'qwerty', 'data-scroll': '' }, h('div', { class: 'kcol' }, deskKb.el, hint), side));
 }
-function keyBtn(k, m, cls, style) {
-  const out = !inScale(m, S.project.key, S.project.scale);
-  const b = h('button', { class: `${cls}${out ? ' out' : ''}`, 'data-m': m, 'aria-label': `${noteName(m)} (${k.toUpperCase()})`, style },
-    h('span', { class: 'nn', text: noteName(m) }), h('span', { text: k.toUpperCase() }));
-  b.addEventListener('pointerdown', e => { e.preventDefault(); emit('key-on', m); const up = () => { emit('key-off', m); window.removeEventListener('pointerup', up); }; window.addEventListener('pointerup', up); });
-  return b;
-}
-export function markKbKey(m, onOff) { kbRef?.querySelector(`[data-m="${m}"]`)?.classList.toggle('on', onOff); }
+export function markKbKey(m, onOff) { deskKb?.mark(m, onOff); }   // [Ambient Max] shared keyboard highlight
 void NOTE_NAMES; void isBlack;

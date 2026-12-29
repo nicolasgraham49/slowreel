@@ -1,10 +1,11 @@
 // arrange.js - the multitrack timeline: track heads, lanes, clips (move / resize / duplicate / delete, also by keyboard),
 // ruler with seek + loop strip, playhead, zoom, snap. All edits go through state.edit / begin+end (undoable).
-import { S, on, emit, edit, begin, end, track, clipOf, snapTo, songBeats, bpb, uid, clamp, isSongTrack, instDef, optName, instGroups } from './state.js?v=11';
-import { h, icon } from './controls.js?v=11';
-import { SONGS, getSong } from '../../lib/songs.js?v=11';
-import { TRACK_COLORS } from './sample-project.js?v=11';
-import { createAutomationEditor, automationTargets } from './automation.js?v=11';
+import { S, on, emit, edit, begin, end, track, clipOf, snapTo, songBeats, bpb, uid, clamp, isSongTrack, instDef, optName, instGroups } from './state.js?v=14';
+import { h, icon } from './controls.js?v=14';
+import { SONGS, getSong } from '../../lib/songs.js?v=14';
+import { TRACK_COLORS } from './sample-project.js?v=14';
+import { createAutomationEditor, automationTargets } from './automation.js?v=14';
+import { createLibrary } from './library.js?v=14';   // [Ambient Max] shared instrument browser
 
 const HEAD = 196, ROW = 50, RULER = 30, MAX_TRACKS = 16;
 let root, scroller, overlay = {}, laneW = 0, totalBeats = 0;
@@ -241,7 +242,7 @@ export function addTrack(kind, opts = {}) {
     // default sends, chosen for the family's role (bass stays near-dry so it never muddies; bells and voices
     // get air). All marked manual so Auto Mix never dries out the room a track arrived with.
     const FAMILY_SENDS = {
-      'Soul': { space: 0.62, echo: 0.2 }, 'Dark Ambient': { space: 0.68, echo: 0.22 }, 'Piano & Keys': { space: 0.5, echo: 0.1 },
+      'Soul': { space: 0.62, echo: 0.2 }, 'Soft Ambient': { space: 0.62, echo: 0.18 }, 'Dark Ambient': { space: 0.68, echo: 0.22 }, 'Piano & Keys': { space: 0.5, echo: 0.1 },
       'Pads & Air': { space: 0.55, echo: 0.15 }, 'Bells & Glass': { space: 0.55, echo: 0.18 },
       'Strings & Plucked': { space: 0.45, echo: 0.1 }, 'Bass & Low': { space: 0.18, echo: 0.04 },
       'Textures & Tape': { space: 0.35, echo: 0.08 }, 'Drums': { space: 0.22, echo: 0.06 },
@@ -266,14 +267,8 @@ function closeInstPicker() {
 function openInstPicker(btn) {
   if (instPop) { closeInstPicker(); return; }
   const el = h('div', { class: 'pop inst-pop', id: 'inst-pop', role: 'dialog', 'aria-label': 'Add an instrument track' }, h('h2', { text: 'Add a track' }));
-  const body = h('div', { class: 'inst-groups', 'data-scroll': '' });
-  let n = 0;
-  for (const g of instGroups()) {
-    const grid = h('div', { class: 'cartridges', role: 'group', 'aria-label': g.label });
-    g.items.forEach(d => grid.append(h('button', { class: 'key cart', id: `add-inst-${d.id}`, style: { '--c': TRACK_COLORS[n++ % TRACK_COLORS.length] },
-      onclick: () => { closeInstPicker(); addTrack('instrument', { instrument: d.id }); } }, h('span', { class: 'sw' }), d.name)));
-    body.append(h('section', { class: 'inst-group' }, h('span', { class: 'label', text: g.label }), grid));
-  }
+  // [Ambient Max] same library browser as the Sound tab: families, search, favorites
+  const body = createLibrary({ idPrefix: 'add-inst', onPick: d => { closeInstPicker(); addTrack('instrument', { instrument: d.id }); } });
   el.append(body);
   document.body.append(el);
   const r = btn.getBoundingClientRect(), H = Math.min(el.offsetHeight, innerHeight - 20);
@@ -284,7 +279,7 @@ function openInstPicker(btn) {
   document.addEventListener('pointerdown', outside, true); el.addEventListener('keydown', esc);
   instPop = { el, btn, off: () => document.removeEventListener('pointerdown', outside, true) };
   btn.setAttribute('aria-expanded', 'true');
-  el.querySelector('button')?.focus();
+  el.querySelector('.lib-search')?.focus();
 }
 export function removeTrack(id) {
   const i = S.project.tracks.findIndex(t => t.id === id); if (i < 0) return;

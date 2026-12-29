@@ -1,31 +1,31 @@
 // app.js - Slowreel boot + the deck (transport, counter, master), Nico's tapes, projects, export dialog, the dock,
 // QWERTY playing / recording, keyboard shortcuts, the visual loop and the test hook window.__studio.
 import { S, on, emit, edit, track, clipOf, clamp, uid, clone, bpb, songBeats, fmtTime, isSongTrack, instDef, instGroups, isSongParam,
-  doUndo, doRedo, canUndo, canRedo, resetHistory } from './state.js?v=11';
-import { h, icon, knob } from './controls.js?v=11';
-import { loadEngine } from './engine.js?v=11';
-import { initArrange, render as renderArrange, fitZoom, zoomBy, setPlayhead, updateLoop, updateMeters, addClipHere, duplicateClip, deleteClip, addTrack, createClipAt, selectClip } from './arrange.js?v=11';
-import { initRoll, render as renderRoll, setRollHead, zoom as rollZoom } from './pianoroll.js?v=11';
-import { initPanels, renderTab, renderSongClip, updateMixMeters, animateCloud, KEYMAP, markKbKey, makeStretch } from './panels.js?v=11';
-import { createDeck, createVU } from './deck.js?v=11';
-import { exportMaster, renderProject, songSeconds, kb } from './exporter.js?v=11';
-import { exportStems } from './stem-export.js?v=12';
-import { initPhone, phoneFrame } from './phone.js?v=12';
-import { KEYS, CHORDS, scaleGroups } from './theory.js?v=11';
-import { TRACK_COLORS } from './sample-project.js?v=11';
-import { SONGS, loadSong } from '../../lib/songs.js?v=11';
-import { addUserSongs, removeUserSong } from '../../lib/user-songs.js?v=11';
-import { openProjects, autosave } from '../../lib/storage.js?v=11';
-import { measure } from '../../lib/export.js?v=11';
-import { initVisual, openVisual, isVisualOpen, exportVideoFor } from '../visual/visual-panel.js?v=11';
-import { mountStudio3D } from '../ui3d/studio3d.js?v=11';
-import { initSteps, renderSteps, isDrumTrack } from './steps.js?v=11';
-import { openChooser, closeChooser, blankProject, starterProject as styleStarter, guideFor, starterById } from './starters.js?v=11';
-import { worldById, worldGuideFor } from './worlds.js?v=11';   // [Soul Studio] data only: deck tint + guide for legacy world tapes
-import { createLiveArp } from '../sound/arp.js?v=11';
-import { CK, CHORD_STYLES, chordExtras, setChordKeys, setChordStyle, styleById } from './chordkeys.js?v=11';
+  doUndo, doRedo, canUndo, canRedo, resetHistory } from './state.js?v=14';
+import { h, icon, knob } from './controls.js?v=14';
+import { loadEngine } from './engine.js?v=14';
+import { initArrange, render as renderArrange, fitZoom, zoomBy, setPlayhead, updateLoop, updateMeters, addClipHere, duplicateClip, deleteClip, addTrack, createClipAt, selectClip } from './arrange.js?v=14';
+import { initRoll, render as renderRoll, setRollHead, zoom as rollZoom } from './pianoroll.js?v=14';
+import { initPanels, renderTab, renderSongClip, updateMixMeters, animateCloud, KEYMAP, markKbKey, makeStretch } from './panels.js?v=14';
+import { createDeck, createVU } from './deck.js?v=14';
+import { exportMaster, renderProject, songSeconds, kb } from './exporter.js?v=14';
+import { exportStems } from './stem-export.js?v=14';
+import { initPhone, phoneFrame } from './phone.js?v=14';
+import { KEYS, CHORDS, scaleGroups } from './theory.js?v=14';
+import { TRACK_COLORS } from './sample-project.js?v=14';
+import { SONGS, loadSong } from '../../lib/songs.js?v=14';
+import { addUserSongs, removeUserSong } from '../../lib/user-songs.js?v=14';
+import { openProjects, autosave } from '../../lib/storage.js?v=14';
+import { measure } from '../../lib/export.js?v=14';
+import { initVisual, openVisual, isVisualOpen, exportVideoFor } from '../visual/visual-panel.js?v=14';
+import { mountStudio3D } from '../ui3d/studio3d.js?v=14';
+import { initSteps, renderSteps, isDrumTrack } from './steps.js?v=14';
+import { openChooser, closeChooser, blankProject, starterProject as styleStarter, guideFor, starterById } from './starters.js?v=14';
+import { worldById, worldGuideFor } from './worlds.js?v=14';   // [Soul Studio] data only: deck tint + guide for legacy world tapes
+import { createLiveArp } from '../sound/arp.js?v=14';
+import { CK, CHORD_STYLES, chordExtras, setChordKeys, setChordStyle, styleById } from './chordkeys.js?v=14';
 import { initRhythm, onPlay, onStop, countIn, wantsCountIn, afterRecording, tightenTools, settingsRows, newTapeMix, applyAutoMix, closePop,
-  addGroove, removeGroove, toggleBreathe, tightenClip, autoState, remix, tighten, gridFor, R as rhythmPrefs } from './rhythm.js?v=11';
+  addGroove, removeGroove, toggleBreathe, tightenClip, autoState, remix, tighten, gridFor, R as rhythmPrefs } from './rhythm.js?v=14';
 
 const $ = id => document.getElementById(id);
 const LAST_KEY = 'slowreel:last';
@@ -404,10 +404,10 @@ function renderDockTools() {
     el.append(seg);
   } else if (S.tab === 'keys') {
     const ck = h('button', { class: 'key sm lit-on led-amber', id: 'kb-chords', 'aria-pressed': String(CK.on), title: 'Chord keys on or off (Q)',
-      onclick: () => { held.forEach((_, m) => keyOff(m)); toggleChordKeys(); } }, h('span', { class: 'led' }), 'Chord keys');
+      onclick: () => { allKeysOff(); toggleChordKeys(); } }, h('span', { class: 'led' }), 'Chord keys');
     const seg = h('div', { class: 'segk', role: 'group', 'aria-label': 'Chord style' }, ...CHORD_STYLES.map(s => h('button', { class: 'key sm', id: `ck-${s.id}`,
       'aria-pressed': String(CK.style === s.id), title: s.tip, text: s.name,
-      onclick: () => { held.forEach((_, m) => keyOff(m)); setChordStyle(s.id); if (!CK.on) setChordKeys(true); syncChordKey(); renderDockTools(); toast(`${s.name}: ${s.tip}`); } })));
+      onclick: () => { allKeysOff(); setChordStyle(s.id); if (!CK.on) setChordKeys(true); syncChordKey(); renderDockTools(); toast(`${s.name}: ${s.tip}`); } })));
     el.append(ck, seg, h('span', { class: 'label', text: 'Q chords · Z X octave · C V velocity · R record' }));
   } else if (S.tab === 'beats') {
     el.append(h('span', { class: 'label', text: 'Step sequencer · Drum Machine, janggu, taiko' }));
@@ -415,8 +415,22 @@ function renderDockTools() {
 }
 
 // ---------------------------------------------------------------- live keys + recording
-const held = new Map();       // midi -> {trackId, s}
+// [Ambient Max] ONE shared live-note service: desktop QWERTY + Keys piano, phone pads + Piano tab all
+// come through keyOn/keyOff, so sound, chord keys, arp, sustain pedal and recording behave identically
+// everywhere (phone pads used to bypass all of it with a raw engine.noteOn at fixed velocity).
+const held = new Map();       // `${trackId}:${midi}` -> {trackId, midi, s, v, arp, extras, pedal, noRec}
 let recBuf = [], recTrack = null;
+let sustainOn = false;        // sustain pedal toggle: note-offs defer until the pedal lifts
+let recQuantize = false;      // quantize toggle: recorded starts snap to the half beat
+const heldKey = (trackId, m) => trackId + ':' + m;
+function allKeysOff() { for (const k of [...held.values()]) keyOff(k.midi, { trackId: k.trackId, force: true }); }
+function setSustain(on) {
+  sustainOn = !!on; S.sustainOn = sustainOn;
+  if (!sustainOn) for (const k of [...held.values()]) if (k.pedal) finishKey(k);
+  emit('live', liveState());
+  return sustainOn;
+}
+function liveState() { return { rec: S.rec, recTrack, sustain: sustainOn, quantize: recQuantize, held: held.size }; }
 // live arpeggiator per track (Sound tab > Arpeggiator): keys go through it while the track's arp is on
 const liveArps = new Map();
 const liveArp = id => { let a = liveArps.get(id); if (!a) { a = createLiveArp(S.engine, id, () => track(id)?.arp, () => S.project.bpm); liveArps.set(id, a); } return a; };
@@ -432,27 +446,48 @@ function voiceOff(id, n, arp) {
   if (c > 0) { sounding.set(key, c); return; } sounding.delete(key);
   if (arp) arp.noteOff(n); else S.engine.noteOff(id, n);
 }
-function keyOn(m) {
-  const t = track(); if (!t || isSongTrack(t)) { if (!keyOn.warned) { toast('Pick an instrument track to play.'); keyOn.warned = true; } return; }
+// keyOn(midi, {trackId, vel, chord, noRec}): chord defaults on only for the desktop selected-track path
+// (QWERTY/Keys); the phone piano and pads play exactly the notes he touches. noRec = audition notes.
+function keyOn(m, opts = {}) {
+  const t = opts.trackId ? track(opts.trackId) : track();
+  if (!t || isSongTrack(t)) { if (!keyOn.warned) { toast('Pick an instrument track to play.'); keyOn.warned = true; } return; }
   if (S.ctx.state !== 'running') S.ctx.resume();
-  if (held.has(m)) return;
+  const key = heldKey(t.id, m), prev = held.get(key);
+  if (prev && !prev.pedal) return;
+  if (prev) finishKey(prev);   // re-striking a pedal-held note ends the old one first
+  const vel = clamp(opts.vel ?? S.vel, 0.05, 1);
   const arp0 = t.arp?.on && !S.engine.isMock ? liveArp(t.id) : null, arp = arp0?.active() ? arp0 : null;
+  const useChord = opts.chord ?? !opts.trackId;
   // Chord keys: helper notes from the tape's scale (never on drum kits, where each key is a different drum)
-  const extras = CK.on && !isDrumTrack(t) ? chordExtras(m, S.project.key, S.project.scale) : [];
-  voiceOn(t.id, m, S.vel, arp);
-  for (const n of extras) voiceOn(t.id, n, S.vel * 0.78, arp);
-  held.set(m, { trackId: t.id, s: S.engine.position().beat, v: S.vel, arp, extras });
+  const extras = useChord && CK.on && !isDrumTrack(t) ? chordExtras(m, S.project.key, S.project.scale) : [];
+  voiceOn(t.id, m, vel, arp);
+  for (const n of extras) voiceOn(t.id, n, vel * 0.78, arp);
+  held.set(key, { trackId: t.id, midi: m, s: S.engine.position().beat, v: vel, arp, extras, pedal: false, noRec: !!opts.noRec });
   markKbKey(m, true); startLoop();
 }
-function keyOff(m) {
-  const k = held.get(m); if (!k) return; held.delete(m);
-  voiceOff(k.trackId, m, k.arp);
+function keyOff(m, opts = {}) {
+  const t = opts.trackId ? track(opts.trackId) : track();
+  const k = (t && held.get(heldKey(t.id, m))) || [...held.values()].find(x => x.midi === m);
+  if (!k) return;
+  if (sustainOn && !opts.force) { k.pedal = true; markKbKey(m, false); return; }   // pedal holds the sound
+  finishKey(k);
+}
+function finishKey(k) {
+  held.delete(heldKey(k.trackId, k.midi));
+  voiceOff(k.trackId, k.midi, k.arp);
   for (const n of k.extras) voiceOff(k.trackId, n, k.arp);
-  markKbKey(m, false);
-  if (S.rec && S.playing && recTrack === k.trackId) {
-    const e = S.engine.position().beat; let d = e - k.s; if (d < 0.1) d = 0.25; d = Math.round(d * 100) / 100;
-    recBuf.push({ p: m, s: k.s, d, v: k.v });
-    for (const n of k.extras) recBuf.push({ p: n, s: k.s, d, v: Math.round(k.v * 78) / 100 });
+  markKbKey(k.midi, false);
+  if (S.rec && S.playing && recTrack === k.trackId && !k.noRec) {
+    const e = S.engine.position().beat;
+    let d = e - k.s;
+    const loop = S.project?.loop;
+    if (d < 0 && loop?.on) d += (loop.endBeat - loop.startBeat);   // held across the loop wrap
+    if (d < 0.1) d = 0.25;
+    let s0 = k.s;
+    if (recQuantize) { s0 = Math.round(s0 * 2) / 2; d = Math.max(0.5, Math.round(d * 2) / 2); }
+    d = Math.round(d * 100) / 100;
+    recBuf.push({ p: k.midi, s: s0, d, v: Math.round(k.v * 100) / 100 });
+    for (const n of k.extras) recBuf.push({ p: n, s: s0, d, v: Math.round(k.v * 78) / 100 });
   }
 }
 function toggleChordKeys(on = !CK.on) {
@@ -467,20 +502,33 @@ function syncChordKey() {
   b.title = CK.on ? `Chord keys on (${styleById(CK.style).name}): ${styleById(CK.style).tip} Click or press Q to turn off. Pick the style in the Keys tab.`
     : 'Chord keys: one key plays a whole chord from the scale. Click or press Q to turn on.';
 }
-on('key-on', keyOn); on('key-off', keyOff);
+on('key-on', m => keyOn(m)); on('key-off', m => keyOff(m));
+on('key-on-vel', ({ midi, vel }) => keyOn(midi, { vel }));   // [Ambient Max] desktop piano touch velocity
+on('set-sustain', on => setSustain(on));   // [Ambient Max] desktop Keys pedal toggle
+on('set-quantize', on => { recQuantize = !!on; S.recQuantize = recQuantize; emit('live', liveState()); });
 on('toggle-rec', () => toggleRec());
-function toggleRec() {
-  if (S.rec) { finishRecording(); syncTransport(); renderTab(); return; }
-  const t = track(); if (!t || isSongTrack(t)) { toast('Pick an instrument track to record into.'); return; }
+function toggleRec(trackId) {
+  if (S.rec) { finishRecording(); syncTransport(); renderTab(); emit('live', liveState()); return; }
+  const t = trackId ? track(trackId) : track();
+  if (!t || isSongTrack(t)) { toast('Pick an instrument track to record into.'); return; }
   S.rec = true; recBuf = []; recTrack = t.id;
   let counting = false;
   if (!S.playing) { if (wantsCountIn() && !S.engine.isMock) { counting = true; play(undefined, { at: countIn() }); } else play(); }
   syncTransport(); if (S.tab === 'keys') renderTab();
+  emit('live', liveState());
   toast(counting ? `Count-in: one bar of clicks, then recording into ${t.name}. Press R again to finish.` : `Recording into ${t.name}. Press R again to finish.`);
 }
 function finishRecording() {
   S.rec = false;
-  for (const [m, k] of held) if (k.trackId === recTrack) { const e = S.engine.position().beat; recBuf.push({ p: m, s: k.s, d: Math.max(0.25, e - k.s), v: k.v }); }
+  for (const k of [...held.values()]) if (k.trackId === recTrack && !k.noRec) {
+    const e = S.engine.position().beat;
+    let d = e - k.s; const loop = S.project?.loop;
+    if (d < 0 && loop?.on) d += (loop.endBeat - loop.startBeat);
+    let s0 = k.s;
+    if (recQuantize) { s0 = Math.round(s0 * 2) / 2; d = Math.max(0.5, Math.round(d * 2) / 2); }
+    recBuf.push({ p: k.midi, s: s0, d: Math.max(0.25, Math.round(d * 100) / 100), v: Math.round(k.v * 100) / 100 });
+    for (const n of k.extras) recBuf.push({ p: n, s: s0, d: Math.max(0.25, Math.round(d * 100) / 100), v: Math.round(k.v * 78) / 100 });
+  }
   if (recBuf.length && track(recTrack)) {
     const B = bpb(), s0 = Math.floor(Math.min(...recBuf.map(n => n.s)) / B) * B, e0 = Math.max(...recBuf.map(n => n.s + n.d));
     const c = { id: uid('c'), startBeat: s0, lengthBeats: Math.max(B, Math.ceil((e0 - s0) / B) * B), notes: recBuf.map(n => ({ ...n, s: Math.round((n.s - s0) * 100) / 100 })) };
@@ -489,7 +537,7 @@ function finishRecording() {
     selectClip(c.id, recTrack);
     toast(tight ? `Recorded ${recBuf.length} notes, tightened gently. Ctrl+Z for your exact timing.` : `Recorded ${recBuf.length} notes into a new clip.`);
   }
-  recBuf = []; syncTransport();
+  recBuf = []; syncTransport(); emit('live', liveState());
 }
 
 // ---------------------------------------------------------------- global keyboard
@@ -508,15 +556,16 @@ window.addEventListener('keydown', e => {
   if ((e.key === 'Delete' || e.key === 'Backspace') && clipOf() && !e.target.closest?.('#pane-notes')) { e.preventDefault(); deleteClip(); return; }
   if (e.repeat) { if (k in KEYMAP) e.preventDefault(); return; }
   if (k in KEYMAP) { e.preventDefault(); keyOn(12 * (S.octave + 1) + KEYMAP[k]); return; }
-  if (k === 'z' || k === 'x') { S.octave = clamp(S.octave + (k === 'x' ? 1 : -1), 1, 7); held.forEach((_, m) => keyOff(m)); toast(`Octave ${S.octave}`); if (S.tab === 'keys') renderTab(); return; }
+  if (k === 'z' || k === 'x') { S.octave = clamp(S.octave + (k === 'x' ? 1 : -1), 1, 7); allKeysOff(); toast(`Octave ${S.octave}`); if (S.tab === 'keys') renderTab(); return; }
   if (k === 'c' || k === 'v') { S.vel = clamp(Math.round((S.vel + (k === 'v' ? 0.1 : -0.1)) * 10) / 10, 0.1, 1); toast(`Velocity ${Math.round(S.vel * 100)}`); if (S.tab === 'keys') renderTab(); return; }
   if (k === 'r') { toggleRec(); return; }
-  if (k === 'q') { held.forEach((_, m) => keyOff(m)); toggleChordKeys(); return; }
+  if (k === 'q') { allKeysOff(); toggleChordKeys(); return; }
   if (k === 'l') { toggleLoop(); return; }
   if (/^[1-6]$/.test(k) && !e.target.closest?.('[role="slider"]')) { if (tabShown(TABS[+k - 1])) gotoTab(TABS[+k - 1]); return; }
 });
 window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); for (const kk of [k]) if (kk in KEYMAP) { const m = 12 * (S.octave + 1) + KEYMAP[kk]; keyOff(m); } });
-window.addEventListener('blur', () => held.forEach((_, m) => keyOff(m)));
+window.addEventListener('blur', () => allKeysOff());
+document.addEventListener('visibilitychange', () => { if (document.hidden) allKeysOff(); });   // [Ambient Max] no stuck notes when the phone locks
 
 // ---------------------------------------------------------------- projects popover
 const pop = $('proj-pop');
@@ -611,7 +660,7 @@ async function restoreDemo() {
 // The second demo, "Night Garage" (Antent-style future garage: drums, 808, supersaw pad with pump, chops, arp, automation).
 // Fetched when asked for (demo-night-garage.json next to index.html); opening it always gives a fresh copy.
 async function nightGarageCopy() {
-  const r = await fetch('demo-night-garage.json?v=11', { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const r = await fetch('demo-night-garage.json?v=14', { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status);
   const d = await r.json(); d.id = 'demo-night-garage'; d.schema = d.schema || 'nfx-studio/1'; d.updatedAt = Date.now(); return d;
 }
 async function openNightGarage() {
@@ -623,7 +672,7 @@ async function openNightGarage() {
 }
 // ---------------------------------------------------------------- recipes (js/recipes + js/ui/recipes-panel.js)
 let recipesMod = null;
-const recipesPanel = () => (recipesMod ||= import('./recipes-panel.js?v=11'));
+const recipesPanel = () => (recipesMod ||= import('./recipes-panel.js?v=14'));
 /** Load a recipe project the way opening a project or the demo does: the current tape is saved first, the recipe becomes
  *  the current project (its own id, saved, autosaved from here on) and starts with a clean undo history. */
 async function loadRecipeProject(project, recipe) {
@@ -908,13 +957,20 @@ window.__studio = {
     finish: () => { toggleRec(); stop(); return true; },
   },
   // load a recipe by id through the same path as the Recipes panel (tests)
-  async loadRecipe(id) { const m = await import('../recipes/recipes.js?v=11'); const r = m.recipeById?.(id) || m.RECIPES.find(x => x.id === id); if (!r) return null; const p = await loadRecipeProject(m.recipeProject ? m.recipeProject(r) : clone(r.project), r); return { id: p.id, name: p.name, tracks: p.tracks.length }; },
+  async loadRecipe(id) { const m = await import('../recipes/recipes.js?v=14'); const r = m.recipeById?.(id) || m.RECIPES.find(x => x.id === id); if (!r) return null; const p = await loadRecipeProject(m.recipeProject ? m.recipeProject(r) : clone(r.project), r); return { id: p.id, name: p.name, tracks: p.tracks.length }; },
   // [Soul Studio] the instrument library, by family (tests + the pickers' source of truth), and a project
   // loader so a saved tape (e.g. a legacy world tape) can be opened exactly as the app opens it.
   library: { groups: () => instGroups().map(g => ({ family: g.label, instruments: g.items.map(d => ({ id: d.id, name: d.name, presets: d.presets.map(p => p.id) })) })),
     count: () => (S.engine?.instruments || []).length },
   loadProject: async p => { await openProject(clone(p), { fresh: true }); return { id: S.project.id, name: S.project.name, world: S.project.world || null, tracks: S.project.tracks.length }; },
   project: () => JSON.parse(JSON.stringify(S.project)),
+  // [Ambient Max] live-note service (tests): play/record/sustain exactly as the UIs do
+  live: {
+    keyOn: (trackId, midi, vel) => keyOn(midi, { trackId, vel, chord: false }),
+    keyOff: (trackId, midi) => keyOff(midi, { trackId }),
+    setSustain, setQuantize: on => { recQuantize = !!on; return recQuantize; },
+    toggleRec: trackId => toggleRec(trackId), state: liveState,
+  },
 };
 
 
@@ -944,6 +1000,26 @@ async function newDarkTape() {
   toast('Dark Tape: A minor, 62 BPM, looping 4 bars. The tracks are empty - place your notes in Make.');
   return p;
 }
+// [Ambient Max] the soft twin of the dark tape: Night Felt + Dawn Strings + Halo Pad, empty, looping.
+async function newSoftTape() {
+  await S.saver?.flush();
+  const base = { instruments: S.engine.instruments, buses: S.engine.demo.buses, colors: TRACK_COLORS, uid };
+  const p = blankProject(base);
+  p.name = 'Soft Tape'; p.bpm = 64; p.key = 'C'; p.scale = 'major'; p.lengthBars = 16;
+  p.loop = { on: true, startBeat: 0, endBeat: 16 };
+  const mk = (inst, vol, space, echo) => {
+    const def = S.engine.instruments.find(d => d.id === inst);
+    return { id: uid('t'), name: def.name, color: TRACK_COLORS[p.tracks.length % TRACK_COLORS.length], kind: 'instrument',
+      instrument: { id: def.id, preset: def.presets[0].id, params: {} }, volumeDb: vol, pan: 0, mute: false, solo: false,
+      sends: { space, echo }, mixManual: { space: true, echo: true }, fx: [], clips: [{ id: uid('c'), startBeat: 0, lengthBeats: 16, notes: [] }] };
+  };
+  p.tracks = [mk('nightfelt', -7, 0.55, 0.14), mk('dawnstrings', -9, 0.62, 0.18), mk('halopad', -10, 0.68, 0.2)];
+  newTapeMix(p);
+  try { await S.store?.save(p); } catch (e) { console.warn('[slowreel] soft tape save', e); }
+  await openProject(p, { fresh: true });
+  toast('Soft Tape: C major, 64 BPM, looping 4 bars. The tracks are empty - play the Piano tab and record.');
+  return p;
+}
 function toggleLoop4() {
   const on4 = !!S.project.loop?.on && (S.project.loop.endBeat - S.project.loop.startBeat) === 16;
   edit(p => { p.loop = { on: !on4, startBeat: 0, endBeat: 16 }; }, { type: 'loop' }, { render: false });
@@ -958,11 +1034,18 @@ function toggleLoop4() {
   initPanels({ sound: $('pane-sound'), fx: $('pane-fx'), mix: $('pane-mix'), keys: $('pane-keys') });
   initSteps($('pane-beats'));
   initRhythm();
-  $('b-chords').onclick = () => { held.forEach((_, m) => keyOff(m)); toggleChordKeys(); }; syncChordKey();
+  $('b-chords').onclick = () => { allKeysOff(); toggleChordKeys(); }; syncChordKey();
   // pocket mode: only for a narrow window on a computer (phones get the made-for-your-computer screen instead)
   initVisual({ S, play: () => play(), stop, togglePreview, stopPreview, previewId: () => preview?.id || null, openAudioExport: openExport, toast });
   $('b-visual').onclick = () => openVisual({ kind: 'project' });
-  initPhone({ play: () => play(), stop, returnToStart, keyOn: (tid, m) => { S.engine.noteOn(tid, m, 0.7); startLoop(); }, keyOff: (tid, m) => S.engine.noteOff(tid, m), startLoop, addDarkTrack, newDarkTape, toggleLoop4 });
+  initPhone({ play: () => play(), stop, returnToStart,
+    // [Ambient Max] phone playing goes through the shared live-note service: velocity, sustain, recording
+    keyOn: (tid, m, vel, opts) => keyOn(m, { trackId: tid, vel: vel ?? 0.7, chord: false, ...(opts || {}) }),
+    keyOff: (tid, m) => keyOff(m, { trackId: tid }),
+    setSustain, sustain: () => sustainOn,
+    toggleRec: tid => toggleRec(tid), recState: liveState,
+    setQuantize: on => { recQuantize = !!on; S.recQuantize = recQuantize; emit('live', liveState()); return recQuantize; }, quantize: () => recQuantize,
+    startLoop, addDarkTrack, addTrackInst: addDarkTrack, newDarkTape, newSoftTape, toggleLoop4 });
   boot().catch(e => { console.error('[slowreel] boot failed', e); toast('Slowreel could not start: ' + (e?.message || e)); });
 }
 // Legacy made-for-your-computer screen: no longer shown (phones get the pocket studio). Kept only so the
@@ -974,6 +1057,6 @@ function showPcOnly() {
   const draw = () => d.draw({ playing: false, frac: 0.38, level: 0, analyser: null, dt: 0, still: true });
   requestAnimationFrame(draw); new ResizeObserver(() => requestAnimationFrame(draw)).observe(cv);
   // the studio stays PC only, but a phone can make a music video of one of Nico's songs (or a file from the phone)
-  $('pc-video').onclick = () => import('../visual/phone-maker.js?v=11').then(m => m.openPhoneMaker()).catch(e => { console.error('[slowreel] video maker', e); });
+  $('pc-video').onclick = () => import('../visual/phone-maker.js?v=14').then(m => m.openPhoneMaker()).catch(e => { console.error('[slowreel] video maker', e); });
 }
 void renderTab; void instDef; void kb;
