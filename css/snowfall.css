@@ -530,3 +530,11 @@ html.phone-mode .phone {
   .ux-deck{max-height:150px;overflow:hidden}
   .ux-deck canvas{max-height:150px}
 }
+
+/* [Fast] phone: static beauty, no expensive paint. Shadows/transitions/animations off on phone-mode. */
+html.phone-mode *, html.phone-mode *::before, html.phone-mode *::after{
+  box-shadow:none !important; text-shadow:none !important;
+  transition:none !important; animation:none !important;
+  backdrop-filter:none !important; -webkit-backdrop-filter:none !important; filter:none !important;
+}
+html.phone-mode .playhead{box-shadow:none !important}
