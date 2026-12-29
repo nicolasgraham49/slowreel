@@ -241,7 +241,7 @@ export function addTrack(kind, opts = {}) {
     // default sends, chosen for the family's role (bass stays near-dry so it never muddies; bells and voices
     // get air). All marked manual so Auto Mix never dries out the room a track arrived with.
     const FAMILY_SENDS = {
-      'Soul': { space: 0.62, echo: 0.2 }, 'Piano & Keys': { space: 0.5, echo: 0.1 },
+      'Soul': { space: 0.62, echo: 0.2 }, 'Dark Ambient': { space: 0.68, echo: 0.22 }, 'Piano & Keys': { space: 0.5, echo: 0.1 },
       'Pads & Air': { space: 0.55, echo: 0.15 }, 'Bells & Glass': { space: 0.55, echo: 0.18 },
       'Strings & Plucked': { space: 0.45, echo: 0.1 }, 'Bass & Low': { space: 0.18, echo: 0.04 },
       'Textures & Tape': { space: 0.35, echo: 0.08 }, 'Drums': { space: 0.22, echo: 0.06 },

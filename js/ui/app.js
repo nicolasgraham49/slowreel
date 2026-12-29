@@ -10,7 +10,7 @@ import { initPanels, renderTab, renderSongClip, updateMixMeters, animateCloud, K
 import { createDeck, createVU } from './deck.js?v=11';
 import { exportMaster, renderProject, songSeconds, kb } from './exporter.js?v=11';
 import { exportStems } from './stem-export.js?v=12';
-import { initPhone, phoneFrame } from './phone.js?v=11';
+import { initPhone, phoneFrame } from './phone.js?v=12';
 import { KEYS, CHORDS, scaleGroups } from './theory.js?v=11';
 import { TRACK_COLORS } from './sample-project.js?v=11';
 import { SONGS, loadSong } from '../../lib/songs.js?v=11';
@@ -31,15 +31,18 @@ const $ = id => document.getElementById(id);
 const LAST_KEY = 'slowreel:last';
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
-// Slowreel is PC only: a phone (coarse pointer + small screen) gets a calm "open this on your computer" screen and never
-// starts the audio engine. Tablets and touch laptops (wide screens) get the studio. ?device=phone|pc overrides (tests).
-const PC_ONLY_SCREEN = (() => {
+// [Dark Ambient + phone studio] Dec 28, 2026: phones make music now. A phone (coarse pointer + small
+// screen) boots the full engine and gets the pocket studio (Listen / Pads / Make / Dark); the desktop
+// studio stays for wide screens. ?device=phone|pc overrides (tests). html.phone-mode also covers a
+// phone in landscape (wide but short), where the <=760px pocket CSS alone would miss.
+const PHONE_SCREEN = (() => {
   try {
     const q = new URLSearchParams(location.search).get('device'); if (q === 'phone' || q === 'pc') return q === 'phone';
     const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width || innerWidth, screen.height || innerHeight) < 600;
     return coarse && small;
   } catch { return false; }
 })();
+if (PHONE_SCREEN) document.documentElement.classList.add('phone-mode');
 
 // ---------------------------------------------------------------- boot
 async function boot() {
@@ -740,12 +743,13 @@ on('toast', toast);
 // VU, song cloud), meters and level analysis run at 30 fps (20 fps in Light mode); in Light mode the whole loop runs
 // at 20 fps. Hidden canvases are skipped, the loop stops when the tab is hidden and sleeps 1.5 s after the music stops.
 const deck = createDeck($('deck-canvas')), vu = createVU($('vu-canvas'));
-const ui3d = mountStudio3D({ S, pcOnly: PC_ONLY_SCREEN });   // 3D studio deck (js/ui3d), setting 'ui3d', default on
+const ui3d = mountStudio3D({ S, pcOnly: PHONE_SCREEN });   // 3D studio deck (js/ui3d), setting 'ui3d', default on
 let raf = 0, lastT = 0, quietSince = 0, lastDecor = 0, decorN = 0, level = 0;
 const phoneMQ = matchMedia('(max-width: 760px)');
+const isPhoneUI = () => PHONE_SCREEN || phoneMQ.matches;   // [phone studio] landscape phones count too
 const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
 const decorFps = () => (S.light ? 20 : 30);
-function startLoop() { if (!raf && !document.hidden && !PC_ONLY_SCREEN) { lastT = performance.now(); lastDecor = 0; quietSince = 0; raf = requestAnimationFrame(loop); } }
+function startLoop() { if (!raf && !document.hidden) { lastT = performance.now(); lastDecor = 0; quietSince = 0; raf = requestAnimationFrame(loop); } }
 function loop(now) {
   raf = 0;
   if (S.light && lastT && now - lastT < 1000 / 20 - 4) { raf = requestAnimationFrame(loop); return; }   // Light mode: 20 fps
@@ -756,7 +760,7 @@ function loop(now) {
   const an = S.engine.analyser;
   const sounding = S.playing || held.size > 0 || !!preview;
   const frac = preview ? (S.ctx.currentTime - preview.t0) / (preview.dur || 1) : beat / songBeats();
-  const phone = phoneMQ.matches;
+  const phone = isPhoneUI();
   if (!phone) { updateCounter(beat); setPlayhead(beat); setRollHead(beat); }
   const decor = !lastDecor || now - lastDecor >= 1000 / decorFps() - 4;
   let moving = false;
@@ -783,7 +787,7 @@ function drawIdle() {
   if (!S.project || !S.engine) return;
   const b = S.engine?.position().beat || 0;
   updateCounter(b);
-  if (phoneMQ.matches) phoneFrame({ beat: b, dt: 0, level: 0, playing: false, frac: b / songBeats() });
+  if (isPhoneUI()) phoneFrame({ beat: b, dt: 0, level: 0, playing: false, frac: b / songBeats() });
   else { deck.draw({ playing: false, frac: clamp(b / songBeats(), 0, 1), level: 0, analyser: null, dt: 0 }); vu.draw({ analyser: null, playing: false, dt: 1 }); ui3d.frame({ playing: false, frac: clamp(b / songBeats(), 0, 1), level: 0, beat: b }); }
   updateMeters({}); animateCloud(0, 0);
 }
@@ -893,7 +897,7 @@ window.__studio = {
   async newTape(kind = 'blank') { const p = await startTape(kind === 'blank' ? { kind: 'blank' } : { kind: 'starter', starter: kind }); return { id: p.id, name: p.name, tracks: p.tracks.length, bpm: p.bpm, key: p.key, scale: p.scale }; },
   setSimple(on) { setSimple(on, { save: false }); return S.simple; },
   tabs() { return TABS.filter(k => !$(`tab-${k}`).hidden); },
-  info() { return { engine: S.engine.isMock ? 'mock' : 'real', backend: S.store?.backend || null, projectId: S.project?.id, stats: S.engine?.stats?.(), light: S.light, pcOnlyScreen: PC_ONLY_SCREEN }; },
+  info() { return { engine: S.engine.isMock ? 'mock' : 'real', backend: S.store?.backend || null, projectId: S.project?.id, stats: S.engine?.stats?.(), light: S.light, pcOnlyScreen: false, phoneScreen: PHONE_SCREEN }; },
   setLight(on) { setLight(on, { save: false }); return S.light; },
   speedProbe(seconds = 3) { return S.engine.speedProbe?.({ seconds }); },
   // Auto mix + rhythm helpers (tests): state, grooves, tighten, breathe, metronome
@@ -913,9 +917,42 @@ window.__studio = {
   project: () => JSON.parse(JSON.stringify(S.project)),
 };
 
+
+// [Dark Ambient + phone studio] pocket-studio helpers: add a Dark Ambient track, start a dark tape,
+// loop the first 4 bars while he builds. The dark tape is empty tracks only - he places every note.
+function addDarkTrack(instId) {
+  const t = addTrack('instrument', { instrument: instId });
+  if (t) toast(`${t.name} added. Play it on Pads, place notes in Make.`);
+  return t;
+}
+async function newDarkTape() {
+  await S.saver?.flush();
+  const base = { instruments: S.engine.instruments, buses: S.engine.demo.buses, colors: TRACK_COLORS, uid };
+  const p = blankProject(base);
+  p.name = 'Dark Tape'; p.bpm = 62; p.key = 'A'; p.scale = 'minor'; p.lengthBars = 16;
+  p.loop = { on: true, startBeat: 0, endBeat: 16 };
+  const mk = (inst, vol, space, echo) => {
+    const def = S.engine.instruments.find(d => d.id === inst);
+    return { id: uid('t'), name: def.name, color: TRACK_COLORS[p.tracks.length % TRACK_COLORS.length], kind: 'instrument',
+      instrument: { id: def.id, preset: def.presets[0].id, params: {} }, volumeDb: vol, pan: 0, mute: false, solo: false,
+      sends: { space, echo }, mixManual: { space: true, echo: true }, fx: [], clips: [{ id: uid('c'), startBeat: 0, lengthBeats: 16, notes: [] }] };
+  };
+  p.tracks = [mk('abyssdrone', -9, 0.5, 0.1), mk('voidpad', -8, 0.68, 0.22), mk('ghostchoir', -8, 0.68, 0.22)];
+  newTapeMix(p);
+  try { await S.store?.save(p); } catch (e) { console.warn('[slowreel] dark tape save', e); }
+  await openProject(p, { fresh: true });
+  toast('Dark Tape: A minor, 62 BPM, looping 4 bars. The tracks are empty - place your notes in Make.');
+  return p;
+}
+function toggleLoop4() {
+  const on4 = !!S.project.loop?.on && (S.project.loop.endBeat - S.project.loop.startBeat) === 16;
+  edit(p => { p.loop = { on: !on4, startBeat: 0, endBeat: 16 }; }, { type: 'loop' }, { render: false });
+  S.engine.setLoop(!on4, 0, 16);
+  $('t-loop').setAttribute('aria-pressed', String(!on4)); updateLoop();
+}
+
 // ---------------------------------------------------------------- go
-if (PC_ONLY_SCREEN) showPcOnly();
-else {
+{   // [Dark Ambient + phone studio] every screen boots the studio; phones see the pocket UI
   initArrange($('arr-scroll'), $('arr'));
   initRoll($('pane-notes'));
   initPanels({ sound: $('pane-sound'), fx: $('pane-fx'), mix: $('pane-mix'), keys: $('pane-keys') });
@@ -925,10 +962,11 @@ else {
   // pocket mode: only for a narrow window on a computer (phones get the made-for-your-computer screen instead)
   initVisual({ S, play: () => play(), stop, togglePreview, stopPreview, previewId: () => preview?.id || null, openAudioExport: openExport, toast });
   $('b-visual').onclick = () => openVisual({ kind: 'project' });
-  initPhone({ play: () => play(), stop, returnToStart, keyOn: (tid, m) => { S.engine.noteOn(tid, m, 0.7); startLoop(); }, keyOff: (tid, m) => S.engine.noteOff(tid, m), startLoop });
+  initPhone({ play: () => play(), stop, returnToStart, keyOn: (tid, m) => { S.engine.noteOn(tid, m, 0.7); startLoop(); }, keyOff: (tid, m) => S.engine.noteOff(tid, m), startLoop, addDarkTrack, newDarkTape, toggleLoop4 });
   boot().catch(e => { console.error('[slowreel] boot failed', e); toast('Slowreel could not start: ' + (e?.message || e)); });
 }
-// Phones: Slowreel is made for a computer. A calm screen with the reels, no AudioContext, nothing else starts.
+// Legacy made-for-your-computer screen: no longer shown (phones get the pocket studio). Kept only so the
+// old pc-audio/pc-video bindings in phone.js history stay harmless if referenced.
 function showPcOnly() {
   document.documentElement.classList.add('pc-only');
   const sec = $('pconly'); sec.hidden = false;
