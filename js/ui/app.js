@@ -8,7 +8,7 @@ import { initArrange, render as renderArrange, fitZoom, zoomBy, setPlayhead, upd
 import { initRoll, render as renderRoll, setRollHead, zoom as rollZoom } from './pianoroll.js?v=14';
 import { initPanels, renderTab, renderSongClip, updateMixMeters, animateCloud, KEYMAP, markKbKey, makeStretch } from './panels.js?v=14';
 import { createDeck, createVU } from './deck.js?v=14';
-import { exportMaster, renderProject, songSeconds, kb } from './exporter.js?v=14';
+import { exportMaster, exportMp3, renderProject, songSeconds, kb } from './exporter.js?v=14';
 import { exportStems } from './stem-export.js?v=14';
 import { initPhone, phoneFrame } from './phone.js?v=14';
 import { KEYS, CHORDS, scaleGroups } from './theory.js?v=14';
@@ -46,7 +46,7 @@ if (PHONE_SCREEN) document.documentElement.classList.add('phone-mode');
 
 // ---------------------------------------------------------------- boot
 async function boot() {
-  S.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+  S.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });   // [UX] 'playback' made keys feel late on his phone
   S.engine = await loadEngine(S.ctx);
   if (S.engine.isMock && new URLSearchParams(location.search).get('engine') !== 'mock') toast('The full sound engine did not load; playing simple tones.');
   try { S.store = await openProjects({ appKey: 'tape' }); } catch (e) { console.warn('[slowreel] storage', e); }
@@ -136,6 +136,9 @@ function setSaveState(st, err) {
   el.classList.toggle('dirty', st === 'dirty'); el.classList.toggle('err', st === 'error');
   el.lastChild.textContent = st === 'dirty' ? 'Saving soon' : st === 'error' ? (err?.code === 'too_large' ? 'Too big to save' : 'Not saved') : 'Saved';
   el.title = el.lastChild.textContent;
+  const ph = $('ph-save-state');   // [UX] phone saved pill, plain words
+  if (ph) { ph.textContent = st === 'dirty' ? 'Saving…' : st === 'error' ? '⚠ Not saved — keep the app open' : '✓ Saved on this phone';
+    ph.classList.toggle('ux-save-dirty', st === 'dirty'); ph.classList.toggle('ux-save-err', st === 'error'); }
 }
 on('dirty', () => { setSaveState('dirty'); clearTimeout(saveTimer); if (!S.saver) saveTimer = setTimeout(() => setSaveState('saved'), 400); });
 
@@ -430,7 +433,9 @@ function setSustain(on) {
   emit('live', liveState());
   return sustainOn;
 }
-function liveState() { return { rec: S.rec, recTrack, sustain: sustainOn, quantize: recQuantize, held: held.size }; }
+let recCounting = false, lastTakeInfo = null;
+function liveState() { return { rec: S.rec, recTrack, sustain: sustainOn, quantize: recQuantize, held: held.size,
+  notes: recBuf.length, counting: recCounting, lastTake: lastTakeInfo }; }   // [UX] phone Record button shows count-in + live note count
 // live arpeggiator per track (Sound tab > Arpeggiator): keys go through it while the track's arp is on
 const liveArps = new Map();
 const liveArp = id => { let a = liveArps.get(id); if (!a) { a = createLiveArp(S.engine, id, () => track(id)?.arp, () => S.project.bpm); liveArps.set(id, a); } return a; };
@@ -488,6 +493,7 @@ function finishKey(k) {
     d = Math.round(d * 100) / 100;
     recBuf.push({ p: k.midi, s: s0, d, v: Math.round(k.v * 100) / 100 });
     for (const n of k.extras) recBuf.push({ p: n, s: s0, d, v: Math.round(k.v * 78) / 100 });
+    emit('live', liveState());   // [UX] he sees the note count grow while recording
   }
 }
 function toggleChordKeys(on = !CK.on) {
@@ -511,12 +517,14 @@ function toggleRec(trackId) {
   if (S.rec) { finishRecording(); syncTransport(); renderTab(); emit('live', liveState()); return; }
   const t = trackId ? track(trackId) : track();
   if (!t || isSongTrack(t)) { toast('Pick an instrument track to record into.'); return; }
-  S.rec = true; recBuf = []; recTrack = t.id;
+  S.rec = true; recBuf = []; recTrack = t.id; lastTakeInfo = null;
   let counting = false;
   if (!S.playing) { if (wantsCountIn() && !S.engine.isMock) { counting = true; play(undefined, { at: countIn() }); } else play(); }
+  recCounting = counting;
+  if (counting) setTimeout(() => { recCounting = false; emit('live', liveState()); }, (60 / (S.project.bpm || 70)) * bpb() * 1000 + 150);
   syncTransport(); if (S.tab === 'keys') renderTab();
   emit('live', liveState());
-  toast(counting ? `Count-in: one bar of clicks, then recording into ${t.name}. Press R again to finish.` : `Recording into ${t.name}. Press R again to finish.`);
+  toast(counting ? `Get ready: listen for the clicks, then play. Recording into ${t.name}.` : `Recording into ${t.name}. Play now; tap Record again to finish.`);
 }
 function finishRecording() {
   S.rec = false;
@@ -533,11 +541,23 @@ function finishRecording() {
     const B = bpb(), s0 = Math.floor(Math.min(...recBuf.map(n => n.s)) / B) * B, e0 = Math.max(...recBuf.map(n => n.s + n.d));
     const c = { id: uid('c'), startBeat: s0, lengthBeats: Math.max(B, Math.ceil((e0 - s0) / B) * B), notes: recBuf.map(n => ({ ...n, s: Math.round((n.s - s0) * 100) / 100 })) };
     edit(p => { p.tracks.find(x => x.id === recTrack).clips.push(c); }, { type: 'clips', trackId: recTrack });
-    const tight = afterRecording(recTrack, c.id);   // its own undo step: Ctrl+Z gives the raw timing back
+    const tight = afterRecording(recTrack, c.id);   // its own undo step: Undo gives the raw timing back
     selectClip(c.id, recTrack);
-    toast(tight ? `Recorded ${recBuf.length} notes, tightened gently. Ctrl+Z for your exact timing.` : `Recorded ${recBuf.length} notes into a new clip.`);
+    lastTakeInfo = { clipId: c.id, trackId: recTrack, notes: recBuf.length, startBeat: s0 };   // [UX] phone: See my notes / Delete that take
+    toast(tight ? `Got it: ${recBuf.length} notes, timing fixed gently. Undo brings your exact timing back.` : `Got it: ${recBuf.length} notes saved.`);
+  } else {
+    lastTakeInfo = { clipId: null, trackId: recTrack, notes: 0, startBeat: 0 };
   }
+  recCounting = false;
   recBuf = []; syncTransport(); emit('live', liveState());
+}
+
+// [UX] phone "Delete that take": remove exactly the clip the last recording made (one undo step).
+function deleteTake(trackId, clipId) {
+  if (!clipId) return;
+  edit(p => { const t = p.tracks.find(x => x.id === trackId); if (t) t.clips = t.clips.filter(c => c.id !== clipId); },
+    { type: 'clips', trackId });
+  lastTakeInfo = null; toast('Take deleted.');
 }
 
 // ---------------------------------------------------------------- global keyboard
@@ -704,11 +724,11 @@ $('export-scrim').addEventListener('pointerdown', e => { if (e.target === $('exp
 let lastFocus = null;
 // [Pro upgrade 1] master loudness choice for the export: a BS.1770 LUFS target, or 'off'. Remembered per browser.
 const LOUDNESS_KEY = 'slowreel:loudness';
-const LOUDNESS_OPTS = [
-  { id: '-15', label: 'Quiet -15', title: 'The ambient pocket: integrated -15 LUFS, true peak under -1 dBTP' },
-  { id: '-14', label: 'Streaming -14', title: 'Spotify / YouTube target: integrated -14 LUFS' },
-  { id: '-16', label: 'Apple -16', title: 'Apple Music target: integrated -16 LUFS' },
-  { id: 'off', label: 'Off', title: 'No loudness normalising: kept as quiet as you mixed it' },
+const LOUDNESS_OPTS = [   // [UX] plain words first; the numbers stay in the title for later
+  { id: '-15', label: 'Soft (your pocket)', title: 'The ambient pocket: integrated -15 LUFS, true peak under -1 dBTP' },
+  { id: '-14', label: 'Spotify loud', title: 'Spotify / YouTube target: integrated -14 LUFS' },
+  { id: '-16', label: 'Apple loud', title: 'Apple Music target: integrated -16 LUFS' },
+  { id: 'off', label: 'Leave it as mixed', title: 'No loudness normalising: kept as quiet as you mixed it' },
 ];
 const loudnessChoice = () => { try { const v = localStorage.getItem(LOUDNESS_KEY); return LOUDNESS_OPTS.some(o => o.id === v) ? v : '-15'; } catch { return '-15'; } };
 function openExport() {
@@ -718,29 +738,32 @@ function openExport() {
   $('exp-body').innerHTML = '';
   const loudNote = h('p', { class: 'small' });
   const syncLoudNote = () => { loudNote.textContent = loudnessChoice() === 'off'
-    ? 'Kept as quiet as you mixed it: no loudness normalising, only a safety limiter at -1 dBFS.'
-    : `The mix is measured (BS.1770) and gently gained to ${loudnessChoice()} LUFS, never past a -1 dBTP true-peak ceiling.`; };
+    ? 'Exactly as quiet as you mixed it.'
+    : 'Slowreel gently brings the whole song to that loudness, so it sits right next to other songs.'; };
   syncLoudNote();
   const loudRow = h('div', { class: 'opts', id: 'exp-loudness' },
-    h('span', { class: 'label', text: 'Master loudness' }),
+    h('span', { class: 'label', text: 'How loud?' }),
     ...LOUDNESS_OPTS.map(o => h('button', { class: 'key sm', id: `exp-loud-${o.id}`, title: o.title, 'aria-pressed': String(loudnessChoice() === o.id), text: o.label,
       onclick: () => { try { localStorage.setItem(LOUDNESS_KEY, o.id); } catch { } loudRow.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.id === `exp-loud-${o.id}`))); syncLoudNote(); } })));
   $('exp-body').append(
-    h('p', { text: `I render "${p.name}" offline with the full reverb tail, then pack a WAV and an MP3 in one zip.` }),
+    h('p', { text: `"${p.name}" becomes a real song file, with the full reverb tail. MP3 is the one to share; the zip also has a WAV for later.` }),
     h('div', { class: 'specs' },
-      spec('Length', `${fmtTime(secs)} + tail`), spec('Files', 'WAV + MP3 in .zip'),
-      spec('WAV', '24-bit · 44.1 kHz'), spec('MP3', '320 kbps CBR')),
+      spec('Length', `${fmtTime(secs)} + tail`), spec('MP3', 'best quality (320)'),
+      spec('Zip', 'WAV + MP3 together')),
     loudRow,
     loudNote,
-    h('ol', { class: 'steps', id: 'exp-steps' }, ...[['render', 'Render the mix'], ['wav', 'WAV 24-bit'], ['mp3', 'MP3 320 kbps'], ['zip', 'Pack the zip'], ['save', 'Save']].map(([id, n]) =>
+    h('ol', { class: 'steps', id: 'exp-steps' }, ...[['render', 'Making your song'], ['wav', 'WAV file'], ['mp3', 'MP3 file'], ['zip', 'Packing the zip'], ['save', 'Saving']].map(([id, n]) =>
       h('li', { id: `st-${id}` }, h('i'), h('span', { text: n }), h('span', { class: 'mono', text: '' })))),
     h('div', { class: 'progress', 'aria-hidden': 'true' }, h('i', { id: 'exp-bar' })));
   $('exp-foot').innerHTML = '';
-  $('exp-foot').append(h('button', { class: 'key', id: 'exp-video', title: 'A music video with the fox heart and this mix', onclick: () => { if (exporting) return; closeExport(); openVisual({ kind: 'project' }); } }, icon('heart'), 'Music video'), h('span', { class: 'grow' }),
+  $('exp-foot').className = 'ux-export-foot';
+  $('exp-foot').style.flexWrap = 'wrap';
+  $('exp-foot').append(h('button', { class: 'key', id: 'exp-video', title: 'A music video with the fox heart and this mix', onclick: () => { if (exporting) return; closeExport(); openVisual({ kind: 'project' }); } }, icon('heart'), 'Music video'),
     h('button', { class: 'key', id: 'exp-cancel', text: 'Close', onclick: () => { if (exporting) exportAbort?.abort(); closeExport(); } }),
     h('button', { class: 'key', id: 'exp-stems', title: 'One zip with every track as its own WAV - stems for a collaborator', onclick: runStemExport }, icon('export'), 'Stems'),
-    h('button', { class: 'key signal', id: 'exp-go', onclick: runExport }, icon('export'), 'Export'));
-  $('export-scrim').hidden = false; $('exp-go').focus();
+    h('button', { class: 'key', id: 'exp-go', onclick: runExport }, icon('export'), 'WAV + MP3 zip'),
+    h('button', { class: 'key signal ux-export-mp3', id: 'exp-mp3', onclick: runMp3Export }, icon('export'), '⬇ MP3'));
+  $('export-scrim').hidden = false; $('exp-mp3').focus();
 }
 const spec = (k, v) => h('div', { class: 'spec' }, h('span', { class: 'label', text: k }), h('strong', { text: v }));
 function closeExport() { $('export-scrim').hidden = true; lastFocus?.focus?.(); }
@@ -755,15 +778,33 @@ async function runExport() {
       onRenderProgress: f => { bar.style.width = Math.min(35, f * 35) + '%'; },
       onProgress: f => { bar.style.width = (40 + f * 50) + '%'; } });
     const msg = { saved: 'Saved. Find the zip in your downloads.', fallback: 'Downloaded.', declined: 'Saving was declined. Nothing was saved.', unavailable: 'Downloads are not available in this view.', error: `Could not save (${r.saveCode || 'error'}).` }[r.saveStatus];
-    // [Pro upgrade 1] report the measured loudness next to the peak when normalising ran
-    const loudTxt = r.loudness?.after ? ` Loudness ${r.loudness.after.lufs.toFixed(1)} LUFS, true peak ${r.loudness.after.truePeakDb.toFixed(1)} dBTP.` : '';
-    $('exp-body').append(h('p', { class: 'result', text: `${msg} Peak ${r.measure.peakDb.toFixed(1)} dBFS${r.measure.clippedSamples ? `, ${r.measure.clippedSamples} clipped samples` : ', no clipping'}.${loudTxt}` }));
-    go.disabled = false; go.lastChild.textContent = 'Export again';
+    $('exp-body').append(h('p', { class: 'result', text: msg + (r.measure.clippedSamples ? ' A few spots got very loud — check the mix if it sounds harsh.' : ' Clean, no harsh clipping.') }));
+    go.disabled = false; go.lastChild.textContent = 'Zip again';
   } catch (e) {
     console.warn(e);
     $('exp-body').append(h('p', { class: 'result err', text: e?.name === 'AbortError' ? 'Export cancelled.' : 'Export stopped: ' + (e?.message || e) }));
     go.disabled = false;
   } finally { exporting = false; }
+}
+async function runMp3Export() {   // [UX] one tap from Your tape to a shareable MP3
+  if (exporting) return; exporting = true; exportAbort = new AbortController();
+  const go = $('exp-mp3'), zip = $('exp-go'); go.disabled = true; if (zip) zip.disabled = true;
+  const bar = $('exp-bar');
+  try {
+    const lc = loudnessChoice();
+    const r = await exportMp3({ signal: exportAbort.signal, loudness: lc === 'off' ? null : +lc,
+      onStep: (id, st, detail) => { const li = $(`st-${id}`); if (!li) return; li.className = st; if (detail) li.lastChild.textContent = detail;
+        if (st === 'done') bar.style.width = ({ render: 35, mp3: 92, save: 100 }[id] || 0) + '%'; },
+      onRenderProgress: f => { bar.style.width = Math.min(35, f * 35) + '%'; },
+      onProgress: f => { bar.style.width = (40 + f * 52) + '%'; } });
+    const msg = { saved: 'Saved. Your MP3 is in your downloads — share it anywhere.', fallback: 'Downloaded. Your MP3 is ready to share.', declined: 'Saving was declined. Nothing was saved.', unavailable: 'Downloads are not available in this view.', error: `Could not save (${r.saveCode || 'error'}).` }[r.saveStatus];
+    $('exp-body').append(h('p', { class: 'result', text: msg }));
+    go.disabled = false; go.lastChild.textContent = 'MP3 again';
+  } catch (e) {
+    console.warn(e);
+    $('exp-body').append(h('p', { class: 'result err', text: e?.name === 'AbortError' ? 'Cancelled. Nothing was saved.' : 'That did not work: ' + (e?.message || e) + ' — try again.' }));
+    go.disabled = false;
+  } finally { exporting = false; if (zip) zip.disabled = false; }
 }
 async function runStemExport() {
   if (exporting) return; exporting = true;
@@ -797,7 +838,7 @@ let raf = 0, lastT = 0, quietSince = 0, lastDecor = 0, decorN = 0, level = 0;
 const phoneMQ = matchMedia('(max-width: 760px)');
 const isPhoneUI = () => PHONE_SCREEN || phoneMQ.matches;   // [phone studio] landscape phones count too
 const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
-const decorFps = () => (S.light ? 20 : 30);
+const decorFps = () => (isPhoneUI() ? 15 : S.light ? 20 : 30);   // [UX] reel animation is decoration; 15fps leaves the A32 headroom for sound
 function startLoop() { if (!raf && !document.hidden) { lastT = performance.now(); lastDecor = 0; quietSince = 0; raf = requestAnimationFrame(loop); } }
 function loop(now) {
   raf = 0;
@@ -866,6 +907,7 @@ function initLight() {
   if (q === '1' || q === '0') { setLight(q === '1', { save: false }); return; }
   const saved = lsGet(LIGHT_KEY);
   if (saved === 'on' || saved === 'off') { setLight(saved === 'on', { save: false }); return; }
+  if (PHONE_SCREEN) return;   // [UX] no offline speed probe on his phone: it stutters the first minute. Light mode is one tap in Your tape.
   if (probeInfo && Date.now() - (probeInfo.at || 0) < 30 * 864e5) { if (probeInfo.rtf < PROBE_MIN_RTF) setLight(true, { save: false }); return; }
   // no choice and no recent probe: measure once, when the studio is idle. The probe never runs while the tape plays:
   // pressing play aborts it (it stops its main-thread work and is tried again later), and the second chance waits too.
@@ -978,7 +1020,7 @@ window.__studio = {
 // loop the first 4 bars while he builds. The dark tape is empty tracks only - he places every note.
 function addDarkTrack(instId) {
   const t = addTrack('instrument', { instrument: instId });
-  if (t) toast(`${t.name} added. Play it on Pads, place notes in Make.`);
+  if (t) toast(`✓ ${t.name} is on your tape.`);
   return t;
 }
 async function newDarkTape() {
@@ -1020,6 +1062,14 @@ async function newSoftTape() {
   toast('Soft Tape: C major, 64 BPM, looping 4 bars. The tracks are empty - play the Piano tab and record.');
   return p;
 }
+// [UX] plain loop control for the phone: loop N bars from a start beat (0 = no loop)
+function setLoopBars(bars, startBeat = 0) {
+  const onv = bars > 0;
+  edit(p => { p.loop = { on: onv, startBeat, endBeat: startBeat + Math.max(1, bars) * bpb() }; }, { type: 'loop' }, { render: false });
+  S.engine.setLoop(onv, startBeat, startBeat + Math.max(1, bars) * bpb());
+  $('t-loop').setAttribute('aria-pressed', String(onv)); updateLoop(); emit('loop');
+  toast(onv ? `Looping ${bars} bar${bars === 1 ? '' : 's'}.` : 'Loop off: the tape plays through.');
+}
 function toggleLoop4() {
   const on4 = !!S.project.loop?.on && (S.project.loop.endBeat - S.project.loop.startBeat) === 16;
   edit(p => { p.loop = { on: !on4, startBeat: 0, endBeat: 16 }; }, { type: 'loop' }, { render: false });
@@ -1045,7 +1095,17 @@ function toggleLoop4() {
     setSustain, sustain: () => sustainOn,
     toggleRec: tid => toggleRec(tid), recState: liveState,
     setQuantize: on => { recQuantize = !!on; S.recQuantize = recQuantize; emit('live', liveState()); return recQuantize; }, quantize: () => recQuantize,
-    startLoop, addDarkTrack, addTrackInst: addDarkTrack, newDarkTape, newSoftTape, toggleLoop4 });
+    startLoop, addDarkTrack, addTrackInst: addDarkTrack, newDarkTape, newSoftTape, toggleLoop4,
+    // [UX] phone Your-tape controls, all plain words
+    undo: () => doUndo(), canUndo,
+    openExport,
+    deleteTake,
+    setTempo: v => { const bpm = clamp(Math.round(v || 64), 40, 160); edit(p => { p.bpm = bpm; }, { type: 'tempo' }); },
+    setKey: k => edit(p => { p.key = k; }, { type: 'all' }),
+    setScale: sc => edit(p => { p.scale = sc; }, { type: 'all' }),
+    setLoopBars,
+    setLight: onv => setLight(onv, { why: onv ? 'Light mode on: easier on your phone. Your MP3 keeps the full sound.' : 'Light mode off: the full sound.' }),
+    isLight: () => !!S.light });
   boot().catch(e => { console.error('[slowreel] boot failed', e); toast('Slowreel could not start: ' + (e?.message || e)); });
 }
 // Legacy made-for-your-computer screen: no longer shown (phones get the pocket studio). Kept only so the
