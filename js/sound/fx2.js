@@ -25,6 +25,14 @@ export const FX2 = [
     E('mode', 'Mode', [opt('lowpass', 'Low-pass'), opt('highpass', 'High-pass'), opt('bandpass', 'Band-pass')], 'lowpass'),
     E('rate', 'Sweep', SWEEPS, '4'), P('cutoff', 'Cutoff', 60, 12000, 900, 'Hz', { scale: 'log' }), P('depth', 'Depth', 0, 1, 0.6),
     P('resonance', 'Resonance', 0.1, 12, 2), E('shape', 'Shape', [opt('sine', 'Sine'), opt('triangle', 'Triangle')], 'sine') ] },
+  // [Dark Ambient] cavern reverb, slow tremolo, underwater low-pass (bit-crush dust = the crusher above,
+  // gentle settings: bits 8-10, downsample 3-5, mix ~0.35)
+  { id: 'cavern', name: 'Cavern', params: [
+    P('size', 'Size', 0, 1, 0.65), P('dark', 'Darkness', 0, 1, 0.6), P('decay', 'Decay', 0, 1, 0.7), P('mix', 'Mix', 0, 1, 0.45) ] },
+  { id: 'deeptrem', name: 'Deep Tremolo', params: [
+    P('rate', 'Rate', 0.02, 2, 0.14, 'Hz', { scale: 'log' }), P('depth', 'Depth', 0, 1, 0.55), P('shape', 'Shape', 0, 1, 0.4) ] },
+  { id: 'underwater', name: 'Underwater', params: [
+    P('depth', 'Depth', 0, 1, 0.55), P('motion', 'Motion', 0, 1, 0.4), P('rate', 'Rate', 0.02, 1, 0.09, 'Hz', { scale: 'log' }) ] },
   { id: 'widener', name: 'Stereo Widener', params: [
     P('width', 'Width', 0, 2, 1.5), P('haas', 'Spread', 0, 1, 0.25), P('bassMono', 'Mono below', 20, 400, 120, 'Hz', { scale: 'log' }) ] },
 ];
@@ -42,7 +50,7 @@ export function createFx2(ctx, id, params = {}, env = { bpm: () => 70 }) {
   const def = DEFS[id]; if (!def) return null;
   const p = resolveFx2(id, params);
   if (id === 'pump' && params.keyTrack) p.keyTrack = params.keyTrack;   // optional: which drum track keys the pump
-  const fx = { pump: makePump, tapestop: makeTapeStop, crusher: makeCrusher, autofilter: makeAutoFilter, widener: makeWidener }[id](ctx, p, env);
+  const fx = { pump: makePump, tapestop: makeTapeStop, crusher: makeCrusher, autofilter: makeAutoFilter, widener: makeWidener, cavern: makeCavern, deeptrem: makeDeepTrem, underwater: makeUnderwater }[id](ctx, p, env);
   fx.id = id; fx.params = p;
   const set = fx.set;
   fx.set = (k, v) => { if (!(k in p) && k !== 'keyTrack') return; p[k] = v; set(k, v); };
@@ -213,4 +221,81 @@ function makeWidener(ctx, p) {
   apply(0);
   return { input, output, set() { apply(); }, ap: { width: { param: w.gain, map: v => clamp(v, 0, 2) } },
     dispose() { disconnectAll(input, split, merge, output, mL, mR, sL, sR, M, S, hp, w, inv, hd, hhp, hg); } };
+}
+
+
+// ---------- [Dark Ambient] Cavern: a dark feedback-delay network (4 damped lines, Householder mix) -
+// no impulse response needed, runs the same live/offline/on a phone. Loop gains stay < 1, always decays.
+function makeCavern(ctx, p) {
+  const io = dryWet(ctx, p.mix);
+  const input = ctx.createGain(); input.gain.value = 0.5;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90; hp.Q.value = -3.01;
+  io.input.connect(input); input.connect(hp);
+  const mixN = ctx.createGain(); mixN.gain.value = -0.5;
+  const base = [0.041, 0.057, 0.073, 0.089];
+  const lines = base.map((d, i) => {
+    const dl = ctx.createDelay(0.6), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    const inj = ctx.createGain(), tap = ctx.createGain();
+    lp.type = 'lowpass'; lp.Q.value = -3.01;
+    inj.gain.value = i % 2 ? -1 : 1; tap.gain.value = i < 2 ? 0.42 : -0.42;
+    hp.connect(inj); inj.connect(dl); dl.connect(lp); lp.connect(g); lp.connect(mixN); mixN.connect(g); g.connect(dl);
+    lp.connect(tap); tap.connect(io.wet);
+    return { dl, lp, g, d };
+  });
+  const apply = (t = ctx.currentTime) => {
+    const scale = 0.6 + p.size * 2.6;                       // bigger cave = longer lines
+    const fc = 5200 * Math.pow(0.07, clamp(p.dark, 0, 1));  // darkness = how fast highs die in the rock
+    const rt = 1.2 + p.decay * 9;                           // seconds to -60 dB
+    for (const L of lines) {
+      const dt = Math.min(0.58, L.d * scale);
+      sp(L.dl.delayTime, dt, t, 0.08);
+      sp(L.lp.frequency, Math.max(220, fc), t, 0.05);
+      sp(L.g.gain, Math.min(0.94, Math.pow(10, -3 * dt / rt)), t, 0.05);
+    }
+  };
+  apply(0);
+  return { input: io.input, output: io.output,
+    set(k, v) { if (k === 'mix') io.setMix(v); else apply(); },
+    dispose() { disconnectAll(io.input, io.output, io.dry, io.wet, input, hp, mixN, ...lines.flatMap(L => [L.dl, L.lp, L.g])); } };
+}
+
+// ---------- [Dark Ambient] Deep Tremolo: slow breathing gain, shape bends sine toward a heartbeat swell
+function makeDeepTrem(ctx, p) {
+  const vca = ctx.createGain(); vca.gain.value = 1;
+  const lfo = ctx.createOscillator(), sh = ctx.createWaveShaper(), lg = ctx.createGain();
+  lfo.type = 'sine'; sh.oversample = 'none';
+  const curve = () => {
+    const c = new Float32Array(257), k = 1 + clamp(p.shape, 0, 1) * 2.4;
+    for (let i = 0; i < 257; i++) { const x = i / 128 - 1; c[i] = Math.sign(x) * Math.pow(Math.abs(x), k); }
+    return c;
+  };
+  const apply = (t = ctx.currentTime) => {
+    sh.curve = curve();
+    sp(lfo.frequency, clamp(p.rate, 0.02, 2), t, 0.08);
+    sp(vca.gain, 1 - clamp(p.depth, 0, 1) * 0.42, t, 0.05);
+    sp(lg.gain, clamp(p.depth, 0, 1) * 0.42, t, 0.05);
+  };
+  lfo.connect(sh); sh.connect(lg); lg.connect(vca.gain); lfo.start();
+  apply(0);
+  return { input: vca, output: vca, set() { apply(); },
+    dispose() { try { lfo.stop(); } catch (e) { } disconnectAll(vca, lfo, sh, lg); } };
+}
+
+// ---------- [Dark Ambient] Underwater: one Depth knob sinks a low-pass (with slow current motion)
+function makeUnderwater(ctx, p) {
+  const lp = ctx.createBiquadFilter(), lp2 = ctx.createBiquadFilter(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+  lp.type = 'lowpass'; lp.Q.value = 0.9; lp2.type = 'lowpass'; lp2.Q.value = -3.01;
+  lp.connect(lp2);
+  lfo.type = 'sine'; lfo.connect(lg); lg.connect(lp.detune); lfo.start();
+  const apply = (t = ctx.currentTime) => {
+    const fc = 14000 * Math.pow(0.012, clamp(p.depth, 0, 1));   // depth 1 -> ~170 Hz, fully submerged
+    sp(lp.frequency, Math.max(120, fc), t, 0.06);
+    sp(lp2.frequency, Math.max(160, fc * 1.6), t, 0.06);
+    sp(lfo.frequency, clamp(p.rate, 0.02, 1), t, 0.08);
+    sp(lg.gain, clamp(p.motion, 0, 1) * 520, t, 0.08);
+  };
+  apply(0);
+  return { input: lp, output: lp2, set() { apply(); },
+    ap: { depth: { param: lp.frequency, map: v => Math.max(120, 14000 * Math.pow(0.012, clamp(v, 0, 1))) } },
+    dispose() { try { lfo.stop(); } catch (e) { } disconnectAll(lp, lp2, lfo, lg); } };
 }

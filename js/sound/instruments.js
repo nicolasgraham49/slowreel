@@ -12,6 +12,7 @@ import { SAMPLER } from './sampler.js?v=11';
 import { VOCALS } from './vocals.js?v=11';
 import { WORLD_SOUNDS } from './worldsounds.js?v=11';
 import { SOUL_SOUNDS } from './soul.js?v=11';   // [Soul Studio]
+import { DARK_SOUNDS } from './darkambient.js?v=12';   // [Dark Ambient]
 
 const P = (id, name, min, max, def, extra = {}) => ({ id, name, min, max, default: def, unit: '', ...extra });
 const ENUM = (id, name, options, def) => ({ id, name, min: 0, max: options.length - 1, default: def, unit: '', type: 'enum', options });
@@ -479,6 +480,10 @@ for (const d of WORLD_SOUNDS) { d.region = d.region || 'Worlds'; if (!INSTRUMENT
 // the family pass below.
 for (const d of SOUL_SOUNDS) { d.region = d.region || 'Soul'; if (!INSTRUMENT_MAP[d.id]) { INSTRUMENTS.push(d); INSTRUMENT_MAP[d.id] = d; } }
 
+// [Dark Ambient] Dec 28, 2026: the dark/moody/cinematic family he asked for (abyss drone, void pad, ghost
+// choir, rusted bell, sub pulse, slow sway pad, dark sub, hollow vox, breath reed, VHS keys) - all synthesis.
+for (const d of DARK_SOUNDS) { d.region = d.region || 'Dark Ambient'; if (!INSTRUMENT_MAP[d.id]) { INSTRUMENTS.push(d); INSTRUMENT_MAP[d.id] = d; } }
+
 // [Soul Studio] THE LIBRARY, BY FAMILY. The Worlds are gone: every sound that used to live inside a world is now
 // simply an instrument in this library, and the library is organised the way Nicolas feels about the sounds -
 // the expressive Soul family first (the instruments that can make you cry), then keys, pads, bells, strings,
@@ -488,6 +493,7 @@ for (const d of SOUL_SOUNDS) { d.region = d.region || 'Soul'; if (!INSTRUMENT_MA
 // keeps the region it was registered with, so a future pack can never silently vanish from the pickers.
 export const LIBRARY_FAMILIES = [
   ['Soul',            ['snowpiano', 'felt', 'strings', 'musicbox', 'tapepad']],
+  ['Dark Ambient',    ['abyssdrone', 'voidpad', 'ghostchoir', 'rustedbell', 'subpulse', 'swaypad', 'darksub', 'darkvox', 'reedlead', 'vhskeys']],
   ['Piano & Keys',    ['dustkeys', 'fmkeys']],
   ['Pads & Air',      ['supersaw', 'analog', 'voxpad', 'abysspad', 'lead']],
   ['Bells & Glass',   ['glasskeys', 'droplet', 'templebells', 'windchimes']],
