@@ -1,0 +1,532 @@
+/* ============================================================================
+   Slowreel — "Snowfall" redesign (Lead Product Designer, Dec 28 2026)
+   Load LAST, after dark-phone.css:
+     <link rel="stylesheet" href="css/snowfall.css?v=15">
+   Why one file: every existing selector/id keeps working; this layer only
+   re-themes tokens + components. Delete the link = old look back, instantly.
+
+   Design idea, in one line: a warm lamp in a deep-blue winter night.
+   Øneheart "snowfall" + worn tape + foxheart orange, used sparingly.
+   Principles borrowed from the best: BandLab (one hero action, big keys,
+   colour = identity), Ableton Note (calm, few things on screen, generous
+   space), Logic iPad (translucent depth, clear hierarchy), Teenage
+   Engineering (one accent, honest type, nothing decorative without a job),
+   Spotify (dark canvas, content is the colour, pill controls).
+   ============================================================================ */
+
+:root {
+  color-scheme: dark;
+  /* --- palette: deep blue-black night, warm snow ink, lamp amber, fox --- */
+  --room: #05070d;
+  --chassis: #0a0f1c;
+  --panel: #0d1322;
+  --panel-hi: #141c30;
+  --well: #070b15;
+  --lane: #0a101d;
+  --lane-alt: #0d1424;
+  --seam: rgba(168, 192, 240, .10);
+  --seam-strong: rgba(168, 192, 240, .18);
+  --seam-hi: rgba(255, 255, 255, .06);
+  --ink: #f4eee1;          /* warm snow */
+  --ink-2: #cfc8b8;
+  --ink-3: #9aa6bf;        /* blue-grey, readable on night */
+  --ink-4: #707d99;
+  --glass: #04060c;
+  --glass-2: #0a101e;
+  --glass-ink: #f7ecd4;
+  --glass-dim: #a79c86;
+  --glass-line: rgba(247, 236, 212, .12);
+  --lcd: #ffc46b;          /* lamp amber */
+  --signal: #ff6a3d;       /* foxheart orange, softened */
+  --amber: #ffb84d;
+  --cobalt: #8fb7ff;       /* moonlight ice */
+  --saffron: #ffc46b;
+  --leaf: #4fd6a0;
+  --led-off: #232d45;
+  /* keys: blue-slate, never flat grey. "Lit" = moonlight, not dirty brown. */
+  --key-top: #1b2742;
+  --key-bot: #121a2e;
+  --key-hover-top: #243354;
+  --key-hover-bot: #182540;
+  --key-lit-top: #2c4478;
+  --key-lit-bot: #1d2f57;
+  --key-lit-ink: #eaf1ff;
+  --key-lit-shadow: inset 0 1px 0 rgba(190, 214, 255, .28),
+    inset 0 -2px 0 rgba(0, 0, 0, .35),
+    0 0 0 1px rgba(143, 183, 255, .55),
+    0 6px 18px -6px rgba(90, 140, 255, .55);
+  --on-colour-ink: #0b0f1a;
+  /* --- type: Fraunces (already loaded) for titles = album-cover warmth;
+         Archivo for UI; mono ONLY for numbers --- */
+  --f-display: "Fraunces", Georgia, serif;
+  --t-label: 600 10.5px/1 var(--f-sans);
+  --t-ui: 500 13px/1.45 var(--f-sans);
+  --t-name: 600 14px/1.25 var(--f-sans);
+  --t-title: 600 17px/1.2 var(--f-display);
+  /* --- shape + depth: bigger radii, soft long shadows, glow = state --- */
+  --r-key: 12px;
+  --r-panel: 18px;
+  --r-chassis: 22px;
+  --key-shadow: inset 0 1px 0 rgba(255, 255, 255, .09),
+    inset 0 -2px 0 rgba(0, 0, 0, .38),
+    0 0 0 1px rgba(0, 0, 0, .45), 0 4px 12px -4px rgba(0, 0, 0, .55);
+  --key-shadow-down: inset 0 2px 6px rgba(0, 0, 0, .55), 0 0 0 1px rgba(0, 0, 0, .5);
+  --focus: 0 0 0 2px var(--room), 0 0 0 4px var(--cobalt);
+  --glow-warm: 0 8px 28px -8px rgba(255, 150, 60, .55);
+  --glow-ice: 0 8px 28px -10px rgba(100, 150, 255, .5);
+}
+
+/* ------------------------------------------------------------------ room */
+/* Aurora wash + lamp glow + a whisper of snow. Fixed, never interactive. */
+body {
+  background:
+    radial-gradient(900px 480px at 12% -8%, rgba(255, 166, 77, .13), transparent 62%),
+    radial-gradient(1100px 640px at 88% -12%, rgba(74, 110, 220, .20), transparent 65%),
+    radial-gradient(1000px 760px at 50% 118%, rgba(56, 84, 180, .14), transparent 70%),
+    var(--room);
+  font: var(--t-ui);
+}
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 22px 34px, rgba(255,255,255,.5), transparent 60%),
+    radial-gradient(1px 1px at 130px 90px, rgba(255,255,255,.35), transparent 60%),
+    radial-gradient(1.4px 1.4px at 210px 160px, rgba(255,255,255,.28), transparent 60%),
+    radial-gradient(1px 1px at 70px 210px, rgba(255,255,255,.4), transparent 60%);
+  background-size: 260px 260px;
+  opacity: .5;
+}
+.app, .phone, .pconly { position: relative; z-index: 1; }
+::selection { background: rgba(143, 183, 255, .35); }
+.label { letter-spacing: .14em; color: var(--ink-4); }
+.label b { color: var(--amber); }
+
+/* ------------------------------------------------------------------ panels */
+.module {
+  background: linear-gradient(165deg, #111a2e, #0c1220 55%, #0a0f1c);
+  border-radius: var(--r-panel);
+  box-shadow: inset 0 1px 0 var(--seam-hi), 0 0 0 1px var(--seam),
+    0 18px 40px -24px rgba(0, 0, 0, .85);
+}
+.glass {
+  background:
+    radial-gradient(120% 140% at 50% -20%, rgba(96, 140, 235, .16), transparent 60%),
+    linear-gradient(#070c17, #04060c);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 12px 32px -18px rgba(120,160,255,.35);
+}
+
+/* ------------------------------------------------------------------ keys/buttons */
+.key {
+  border-radius: var(--r-key);
+  background: linear-gradient(var(--key-top), var(--key-bot));
+  font: 600 12.5px/1 var(--f-sans);
+  letter-spacing: .01em;
+  min-height: 34px;
+  transition: transform .1s var(--ease), box-shadow .18s var(--ease),
+    background .18s var(--ease), color .18s var(--ease);
+}
+.key:hover { background: linear-gradient(var(--key-hover-top), var(--key-hover-bot)); }
+.key:active, .key.down { transform: translateY(1px) scale(.99); }
+.key.sm { min-height: 28px; font-size: 11.5px; border-radius: 9px; padding: 0 10px; }
+.key.sm.sq { width: 28px; }
+.key.big { border-radius: 14px; }
+.key.dark { background: linear-gradient(#16203a, #0b1120); color: var(--glass-ink); }
+.key.dark:hover { background: linear-gradient(#1d2a4a, #101830); }
+.key.dark[aria-pressed="true"] {
+  color: #ffe2ae;
+  box-shadow: inset 0 1px 0 rgba(255, 214, 150, .2), 0 0 0 1px rgba(255, 184, 77, .55),
+    0 0 22px -4px rgba(255, 166, 77, .6);
+}
+/* Signal = fox orange, warm gradient, never harsh red-brown */
+.key.signal {
+  background: linear-gradient(160deg, #ff8a4d, #f2542a);
+  color: #fff7ec;
+  box-shadow: inset 0 1px 0 rgba(255, 230, 200, .45), inset 0 -2px 0 rgba(0,0,0,.22),
+    0 6px 20px -6px rgba(242, 84, 42, .65);
+}
+.key.signal:hover { background: linear-gradient(160deg, #ff975c, #f75f33); }
+.key.cobalt { background: linear-gradient(160deg, #5b86e8, #3a5fc4); }
+select.sel, input.txt {
+  background-color: #141e36;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--seam-strong);
+  color: var(--ink);
+  font: 500 12.5px/1.2 var(--f-sans);
+}
+select.sel { height: 30px; padding: 0 26px 0 11px; }
+input.txt { padding: 0 14px; border: 0; appearance: none; -webkit-appearance: none; }
+input.txt::placeholder { color: var(--ink-4); }
+select.sel:focus-visible, input.txt:focus-visible {
+  outline: none; box-shadow: inset 0 0 0 1px var(--cobalt), 0 0 0 3px rgba(143,183,255,.25);
+}
+
+/* ------------------------------------------------------------------ desktop deck */
+.app { padding: 14px; gap: 12px; }
+.body { gap: 12px; grid-template-columns: 1fr 288px; }
+.deck { gap: 12px; height: 112px; }
+.deck > .module { padding: 12px 14px; }
+body .brand-name, body[data-world] .brand-name { font: 600 23px/1 var(--f-display); letter-spacing: 0; color: var(--ink); }
+.brand-model { color: var(--ink-4); }
+.lcd-counter { color: var(--lcd); text-shadow: 0 0 18px rgba(255, 180, 80, .35); }
+.tbar { height: 46px; padding: 0 14px; gap: 10px; }
+.tbar .sep { background: var(--seam); }
+
+/* arrange: calmer lanes, clips like coloured tape on snow */
+.arr { --row: 54px; }
+.lane { background: var(--lane); }
+.track-row:nth-child(even) .lane { background: var(--lane-alt); }
+.thead { background: #0e1628; }
+.thead.sel { background: #16223f; box-shadow: inset 3px 0 0 var(--amber); }
+.thead .tname { font: 600 13.5px/1.2 var(--f-sans); }
+.thead .tinst { font-size: 10.5px; color: var(--ink-4); }
+.clip { border-radius: 10px; top: 5px; bottom: 5px;
+  background: color-mix(in srgb, var(--c) 22%, #0d1526); }
+.clip .ctop { height: 17px; font: 600 11px/17px var(--f-sans); padding: 0 8px;
+  background: color-mix(in srgb, var(--c) 58%, #0d1526); }
+.clip canvas { top: 17px; height: calc(100% - 17px); }
+.clip.sel { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent),
+  0 0 0 2px var(--ink), 0 10px 26px -8px var(--c); }
+.playhead { background: var(--amber); box-shadow: 0 0 10px rgba(255, 184, 77, .8); }
+.playhead::before { border-top-color: var(--amber); }
+
+/* Nico's tapes: album cards, not file rows */
+.tape-list { padding: 12px; gap: 12px; }
+.tape { background: linear-gradient(160deg, #16213c, #101830);
+  border-radius: 16px; padding: 12px 12px 12px 16px;
+  box-shadow: 0 0 0 1px var(--seam), 0 12px 26px -18px rgba(0,0,0,.9); }
+.tape::before { width: 4px; top: 12px; bottom: 12px; border-radius: 4px;
+  box-shadow: 0 0 12px -2px var(--c); }
+.tape h3 { font: 600 15.5px/1.2 var(--f-display); }
+.tape canvas { height: 36px; }
+.tape .acts { gap: 6px; }
+.tape.playing { box-shadow: 0 0 0 1.5px var(--c), var(--glow-ice); }
+
+/* dock tabs: pill, sentence case, moonlight selected */
+.dock { border-radius: var(--r-panel); }
+.tabs { gap: 4px; padding: 4px; background: var(--well); border-radius: 999px;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.6), 0 0 0 1px var(--seam); }
+.tab { min-height: 32px; padding: 0 16px; border-radius: 999px; background: transparent;
+  box-shadow: none; font: 600 12.5px/1 var(--f-sans); letter-spacing: .01em;
+  text-transform: none; color: var(--ink-3); }
+.tab .num { color: var(--ink-4); font-size: 10.5px; }
+.tab:hover { background: rgba(143, 183, 255, .10); color: var(--ink); }
+.tab[aria-selected="true"] {
+  background: linear-gradient(var(--key-lit-top), var(--key-lit-bot));
+  color: var(--key-lit-ink); box-shadow: var(--key-lit-shadow);
+}
+.tab[aria-selected="true"] .num { color: var(--amber); }
+.segk { border-radius: 999px; padding: 3px; }
+.segk .key { border-radius: 999px; }
+.unit { border-radius: 16px; }
+.unit h3, .dock-ctx { font-size: 13px; }
+
+/* library (desktop Sound + picker): cards you want to tap */
+.library { gap: 12px; }
+.lib-tools { gap: 8px; }
+.lib-search { height: 40px; border-radius: 999px; padding: 0 16px; font-size: 13.5px; }
+.lib-list { gap: 14px; padding: 2px 4px 8px 2px; }
+.lib-group .label { font: 600 15px/1.2 var(--f-display); letter-spacing: .02em;
+  text-transform: none; color: var(--ink); margin-bottom: 8px; }
+.lib-cart { border-radius: 16px; padding: 14px 38px 14px 16px; text-align: left;
+  justify-content: flex-start; min-height: 74px; }
+.lib-cart-name { font: 600 15px/1.2 var(--f-display); }
+.lib-cart-blurb { font: 500 12px/1.4 var(--f-sans); color: var(--ink-3); margin-top: 3px; }
+.lib-star { font-size: 18px; padding: 10px; top: 2px; right: 4px; min-width: 40px; min-height: 40px; }
+.cartridges .cart, .cart { border-radius: 14px; }
+.pop { border-radius: 20px; background: linear-gradient(165deg, #131d35, #0c1324);
+  box-shadow: 0 0 0 1px var(--seam-strong), 0 32px 70px -20px rgba(0,0,0,.9); }
+.dialog { border-radius: 22px; }
+.toast { border-radius: 999px; background: #182544; color: var(--ink);
+  box-shadow: 0 0 0 1px var(--seam-strong), var(--glow-ice); font-size: 13.5px; }
+
+/* ------------------------------------------------------------------ piano (both) */
+/* The hero. Snow-white keys, midnight-black keys, amber = home/root. */
+.piano-wrap {
+  border-radius: 20px; padding: 10px 10px 12px;
+  background: linear-gradient(180deg, #131d36, #0a101f);
+  box-shadow: inset 0 1px 0 var(--seam-hi), 0 0 0 1px var(--seam-strong),
+    0 24px 48px -24px rgba(0, 0, 0, .9), var(--glow-ice);
+  scrollbar-width: none;
+}
+.piano-wrap::-webkit-scrollbar { display: none; }
+.pkey { font: 600 10.5px/1 var(--f-sans); gap: 6px; padding-bottom: 12px;
+  transition: background .12s var(--ease), box-shadow .12s var(--ease); }
+.pkey.white {
+  color: #6b7286; border-radius: 0 0 10px 10px;
+  background: linear-gradient(180deg, #fdfaf1, #f3ecdb 72%, #e6dbc2);
+  box-shadow: inset 0 0 0 1px rgba(70, 62, 44, .28),
+    inset 0 -9px 0 rgba(160, 138, 96, .30), 0 4px 7px rgba(0,0,0,.45);
+}
+.pkey.black {
+  color: #aebadd; border-radius: 0 0 9px 9px;
+  background: linear-gradient(180deg, #2a3757, #111a30 68%, #080d1a);
+  box-shadow: inset 0 0 0 1px rgba(180, 200, 255, .16),
+    inset 0 -8px 0 rgba(0,0,0,.65), 0 7px 12px rgba(0,0,0,.6);
+}
+.piano-wrap.labels-on .pkey .pkey-lab { opacity: .8; }
+.pkey.black .pkey-lab { font-size: 9px; }
+.pkey.in-scale .pkey-dot { background: rgba(110, 150, 235, .75); }
+.pkey.root .pkey-dot { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+.pkey.out-scale.white { background: linear-gradient(180deg, #f2ecdd, #e7ddc8 78%, #d9ccae); color: #8d94a6; }
+.pkey.down.white {
+  background: linear-gradient(180deg, #ffe9bd, #ffd98f 78%, #f4c46a);
+  box-shadow: inset 0 0 0 1px rgba(120, 84, 30, .4), inset 0 -4px 0 rgba(160,110,40,.35),
+    0 0 26px -4px rgba(255, 184, 77, .85);
+}
+.pkey.down.black {
+  background: linear-gradient(180deg, #b06a2e, #7a4218 72%, #4a2708);
+  color: #ffe2ae;
+  box-shadow: inset 0 0 0 1px rgba(255, 220, 170, .35), 0 0 24px -3px rgba(255, 166, 77, .8);
+}
+
+/* ============================================================================
+   PHONE — 412px first. One hero per screen, thumb tabs, no shouty caps.
+   ============================================================================ */
+html.phone-mode .phone, .phone {
+  gap: 14px;
+}
+@media (max-width: 760px) {
+  .phone { padding: 18px 18px 32px; gap: 14px; max-width: 560px; }
+}
+html.phone-mode .phone {
+  padding: calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right))
+           calc(32px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+  gap: 14px;
+}
+
+/* header: wordmark left, quiet caption right */
+.phone .ph-head { padding: 2px 2px 0; align-items: flex-end; }
+.phone .ph-head .brand-name { font: 600 27px/1 var(--f-display); gap: 9px; color: var(--ink); }
+.phone .ph-head .brand-name svg { width: 27px; height: 27px; }
+.phone .ph-head .label { font: 600 9.5px/1.55 var(--f-sans); letter-spacing: .16em;
+  text-transform: uppercase; color: var(--ink-4); }
+
+/* tape window: SHORTER (was eating a third of the screen), aurora glass,
+   title like an album cover */
+.phone .ph-window { padding: 0; background: transparent; box-shadow: none; }
+.phone .ph-window .glass { height: 148px; border-radius: 22px; overflow: hidden; }
+.phone #ph-deck { opacity: .96; }
+.phone .ph-meta { padding: 4px 18px 8px; align-items: baseline; }
+.phone .ph-meta strong { font: 600 21px/1.15 var(--f-display); color: var(--glass-ink);
+  letter-spacing: .01em; }
+.phone .ph-meta span { font: 500 12px/1 var(--f-mono); color: var(--glass-dim); }
+.phone .ph-bar { height: 4px; margin: 0 18px 16px; border-radius: 999px;
+  background: rgba(247, 236, 212, .14); }
+.phone .ph-bar i { background: linear-gradient(90deg, var(--amber), var(--signal));
+  border-radius: 999px; box-shadow: 0 0 10px rgba(255, 166, 77, .7); }
+
+/* transport: play is the hero — warm lamp pill; return/stop are quiet */
+.phone .ph-transport { grid-template-columns: 72px 1fr 72px; gap: 10px; }
+.phone .ph-transport .key { height: 66px; border-radius: 20px; }
+.phone .ph-transport .key svg { width: 24px; height: 24px; }
+.phone #ph-play {
+  background: linear-gradient(160deg, #ffc46b, #ff8a4d 58%, #f2542a);
+  color: #2a1406; border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -3px 0 rgba(120,50,10,.35),
+    var(--glow-warm);
+}
+.phone #ph-play:hover { background: linear-gradient(160deg, #ffd08a, #ff975c 58%, #f75f33); }
+.phone #ph-play svg { width: 28px; height: 28px; }
+.phone #ph-play[aria-pressed="true"] {
+  color: #2a1406;
+  box-shadow: inset 0 2px 8px rgba(120,50,10,.4), var(--glow-warm),
+    0 0 0 2px rgba(255, 196, 107, .65);
+}
+.phone #ph-play .led { display: none; }
+
+/* mode tabs: floating pill bar, sentence case, moonlight selected */
+.phone .seg {
+  gap: 3px; padding: 5px; border-radius: 999px;
+  background: rgba(10, 16, 30, .88);
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.6), 0 0 0 1px var(--seam),
+    0 14px 30px -18px rgba(0,0,0,.9);
+}
+.phone .seg .key {
+  min-height: 50px; border-radius: 999px; background: transparent; box-shadow: none;
+  font: 600 13.5px/1 var(--f-sans); letter-spacing: 0; text-transform: none;
+  color: var(--ink-3); padding: 0 2px;
+}
+.phone .seg5 .key { font-size: 13px; }
+.phone .seg .key[aria-selected="true"] {
+  background: linear-gradient(var(--key-lit-top), var(--key-lit-bot));
+  color: var(--key-lit-ink); box-shadow: var(--key-lit-shadow);
+}
+
+/* listen: track rows as soft cards with a colour spine */
+.phone .ph-tracks { gap: 10px; }
+.phone .ph-tracks li {
+  grid-template-columns: 12px 1fr auto; gap: 12px;
+  padding: 14px 12px 14px 16px; border-radius: 18px;
+  background: linear-gradient(160deg, #141e36, #0e1628);
+  box-shadow: 0 0 0 1px var(--seam), 0 14px 28px -20px rgba(0,0,0,.9);
+}
+.phone .ph-tracks li i { width: 12px; height: 34px; border-radius: 6px;
+  box-shadow: 0 0 12px -2px var(--c); }
+.phone .ph-tracks li span { font: 600 16px/1.25 var(--f-display); }
+.phone .ph-tracks li .key { min-height: 48px; min-width: 76px; border-radius: 999px;
+  font-size: 13px; }
+.phone .ph-note { font: 500 13.5px/1.55 var(--f-sans); color: var(--ink-3);
+  margin: 8px 4px 0; }
+.phone .ph-left { text-align: left; margin-inline: 2px; }
+.phone .ph-big { min-height: 60px; border-radius: 18px; font-size: 15.5px; }
+.phone .ph-row2 { gap: 10px; margin-top: 14px; }
+
+/* instrument picker rows (pads / piano / make) */
+.phone .pad-ctl { gap: 10px; }
+.phone .pad-ctl select {
+  height: 56px; border-radius: 16px; font: 600 15.5px/1.2 var(--f-sans);
+  padding: 0 34px 0 16px;
+}
+.phone .pad-ctl .key { height: 56px; min-width: 56px; border-radius: 16px; font-size: 20px; }
+.phone .pad-ctl .mono { font-size: 13px; color: var(--ink-2); min-width: 48px; text-align: center; }
+
+/* pads: glowing ice tiles */
+.phone .pads { gap: 10px; margin-top: 12px !important; }
+.phone .pad { border-radius: 18px; padding: 12px; font: 600 13px/1 var(--f-sans);
+  background: linear-gradient(160deg, #182544, #101a30); color: var(--ink-2);
+  box-shadow: inset 0 1px 0 var(--seam-hi), 0 0 0 1px var(--seam),
+    0 12px 24px -16px rgba(0,0,0,.9); }
+.phone .pad.root { color: #ffe2ae;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 34%, #182544),
+    color-mix(in srgb, var(--c) 20%, #101a30)); }
+.phone .pad.down { transform: scale(.97); }
+
+/* piano tab */
+.phone .piano-wrap { margin-top: 12px; }
+.phone .piano-inner { height: 248px; }
+.phone .pkey.white { height: 248px; }
+.phone .pkey.black { height: 154px; }
+.phone .ph-piano-ctl { gap: 10px; margin-top: 12px; }
+.phone .ph-piano-ctl .key { min-height: 58px; border-radius: 16px; font-size: 14px; }
+.phone .ph-piano-ctl .key[aria-pressed="true"] {
+  background: linear-gradient(var(--key-lit-top), var(--key-lit-bot));
+  color: var(--key-lit-ink); box-shadow: var(--key-lit-shadow);
+}
+.phone #ph-rec { font-weight: 700; }
+.phone #ph-rec.recording {
+  background: linear-gradient(160deg, #ff7a5c, #d63a22); color: #fff3ec;
+  box-shadow: 0 0 0 2px rgba(255, 150, 120, .6), 0 8px 26px -8px rgba(214, 58, 34, .8);
+}
+
+/* make: thumb roll, bigger cells, calmer grid */
+.phone .ph-len { margin: 12px 0; }
+.phone .ph-len .key { min-height: 50px; font-size: 13.5px; }
+.phone .ph-len .key[aria-pressed="true"] {
+  background: linear-gradient(var(--key-lit-top), var(--key-lit-bot));
+  color: var(--key-lit-ink); box-shadow: var(--key-lit-shadow);
+}
+.ph-roll-wrap { border-radius: 20px; background: #080d18;
+  box-shadow: inset 0 0 0 1px var(--seam), inset 0 10px 28px -18px rgba(120,160,255,.4); }
+.ph-roll { padding: 10px; gap: 4px; }
+.ph-roll .ph-cell { width: 48px; height: 46px; border-radius: 10px;
+  background: rgba(28, 40, 68, .55); box-shadow: inset 0 0 0 1px rgba(168,192,240,.08); }
+.ph-roll .ph-cell.bar { background: rgba(40, 56, 92, .65); }
+.ph-roll .ph-cell.on { box-shadow: 0 0 16px -3px var(--c, var(--signal)),
+  inset 0 1px 0 rgba(255,255,255,.4); }
+.ph-roll .ph-rowlab { width: 48px; height: 46px; border-radius: 10px;
+  background: #111b31; font: 600 12px/1 var(--f-sans); color: var(--ink-2); }
+.ph-roll .ph-rowlab.root { color: var(--amber); }
+.ph-roll .ph-beatlab { font: 600 11px/1 var(--f-mono); color: var(--ink-4); height: 24px; }
+
+/* sounds: the delight screen — tinted cards, serif names, real search pill */
+.phone .ph-sound-tools { gap: 10px; margin: 10px 0 4px; }
+.phone .ph-sound-tools input {
+  height: 56px; border-radius: 999px; padding: 0 20px;
+  font: 500 16px/1.2 var(--f-sans); /* 16px = no iOS/Android zoom jump */
+  background: #101a30; box-shadow: inset 0 0 0 1px var(--seam-strong);
+}
+.phone .ph-sound-tools .key { min-width: 56px; min-height: 56px; border-radius: 999px;
+  font-size: 20px; }
+.phone .ph-sound-tools .key[aria-pressed="true"] {
+  background: linear-gradient(160deg, #ffc46b, #ff9a4d); color: #2a1406;
+  box-shadow: var(--glow-warm);
+}
+.phone .ph-family {
+  margin: 22px 2px 10px; font: 600 20px/1.15 var(--f-display);
+  letter-spacing: .01em; text-transform: none; color: var(--ink);
+}
+.phone .ph-dark-grid { gap: 10px; margin: 0 0 6px; }
+.phone .ph-dark-card {
+  min-height: 104px; padding: 16px 38px 14px 16px; border-radius: 20px;
+  gap: 5px; justify-content: flex-start;
+  background: linear-gradient(155deg, #16223f, #0f1830);
+  box-shadow: inset 0 1px 0 var(--seam-hi), 0 0 0 1px var(--seam),
+    0 16px 30px -20px rgba(0,0,0,.95);
+}
+/* each card gets a quiet colour identity (content is the colour) */
+.phone .ph-card-cell:nth-child(4n+2) .ph-dark-card {
+  background: linear-gradient(155deg, #1d1f42, #12142e); }
+.phone .ph-card-cell:nth-child(4n+3) .ph-dark-card {
+  background: linear-gradient(155deg, #12303a, #0c1e28); }
+.phone .ph-card-cell:nth-child(4n+4) .ph-dark-card {
+  background: linear-gradient(155deg, #2c1e33, #1a1222); }
+.phone .ph-dark-card strong { font: 600 16.5px/1.2 var(--f-display); color: var(--ink); }
+.phone .ph-dark-card span { font: 500 12.5px/1.45 var(--f-sans); color: var(--ink-3); }
+.phone .ph-dark-card:active { transform: scale(.98); }
+.phone .ph-dark-card.on { box-shadow: 0 0 0 1.5px var(--amber), var(--glow-warm); }
+.phone .ph-star { font-size: 21px; padding: 12px; top: 0; right: 0;
+  min-width: 48px; min-height: 48px; color: var(--ink-4); }
+.phone .ph-star.on { color: var(--amber); text-shadow: 0 0 12px rgba(255,184,77,.7); }
+.phone #ph-soft-tape, .phone #ph-dark-tape { margin-top: 18px; }
+
+/* toast on phone: floating pill above the thumb, not a grey slab */
+.toast { padding: 12px 20px; }
+
+/* small-desktop safety: keep deck from crushing */
+@media (max-width: 1360px) {
+  .body { grid-template-columns: 1fr 252px; }
+  .body.tapes-closed { grid-template-columns: 1fr 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .key, .pkey, .phone .ph-dark-card { transition: none; }
+}
+
+/* === Coordinator integration (Dec 28): UX-engineer hooks in Snowfall language === */
+[hidden]{display:none!important}
+.ux-save-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
+  background:rgba(20,28,48,.85);color:var(--ink-3);font:600 12px/1 var(--f-sans);
+  border:1px solid var(--seam);transition:color .3s,border-color .3s}
+.ux-save-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--leaf);
+  box-shadow:0 0 8px rgba(79,214,160,.8)}
+.ux-save-pill.ux-save-dirty{color:var(--lcd)}
+.ux-save-pill.ux-save-dirty::before{background:var(--lcd);box-shadow:0 0 8px rgba(255,196,107,.8)}
+.ux-save-pill.ux-save-err{color:var(--signal)}
+.ux-save-pill.ux-save-err::before{background:var(--signal);box-shadow:0 0 8px rgba(255,106,61,.8)}
+.ux-invite{font-family:var(--f-display);font-size:19px;line-height:1.35;color:var(--ink);
+  text-align:center;padding:10px 18px 4px}
+.ux-status{min-height:22px;text-align:center;color:var(--ink-2);
+  font:500 14px/1.4 var(--f-sans);padding:6px 14px}
+.ux-take-bar,.ux-note-bar,.ux-bar-pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:10px 12px;margin:8px 0;border-radius:var(--r-panel);
+  background:linear-gradient(180deg,var(--panel-hi),var(--panel));border:1px solid var(--seam)}
+.ux-take-bar button,.ux-note-bar button,.ux-bar-pager button{min-height:48px;padding:0 16px;
+  border-radius:999px}
+.ux-bar-label{font:600 14px/1 var(--f-sans);color:var(--ink-2);padding:0 4px}
+.ux-selected{outline:2px solid var(--lcd)!important;outline-offset:-2px;
+  box-shadow:0 0 14px -2px rgba(255,196,107,.75)!important}
+.ux-now{background:rgba(143,183,255,.16)!important}
+.ux-star{min-width:48px;min-height:48px;font-size:20px;color:var(--ink-4);
+  background:none;border:none;border-radius:12px}
+.ux-star[aria-pressed="true"],.ux-star.on{color:var(--lcd);
+  text-shadow:0 0 12px rgba(255,196,107,.8)}
+.ux-field-label{display:block;font:600 13px/1.3 var(--f-sans);color:var(--ink-3);
+  margin:14px 0 6px;text-transform:none;letter-spacing:0}
+.ux-tempo,.ux-key,.ux-loop-len{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ux-tempo button,.ux-key button,.ux-loop-len button,.ux-loop-len select{min-height:48px;
+  padding:0 16px;border-radius:999px}
+.ux-empty{text-align:center;color:var(--ink-3);font:500 15px/1.5 var(--f-sans);
+  padding:28px 20px}
+.ux-export-mp3{min-height:56px;width:100%;border-radius:999px;font:700 16px/1 var(--f-sans);
+  color:#1a1005;background:linear-gradient(180deg,var(--lcd),var(--amber));
+  border:none;box-shadow:var(--glow-warm)}
+.ux-export-foot{display:flex;gap:8px;flex-wrap:wrap;padding:12px 0 4px}
+.ux-export-foot button{min-height:52px;padding:0 18px;border-radius:999px;flex:1}
+.ux-rec[aria-pressed="true"]{background:linear-gradient(180deg,#ff8a5c,var(--signal))!important;
+  color:#fff!important;box-shadow:0 0 22px -4px rgba(255,106,61,.85)}
+.ph-cell{min-height:48px}
+@media (max-width:520px){
+  /* shrink the reel deck so piano is the hero on first screen */
+  .ux-deck{max-height:150px;overflow:hidden}
+  .ux-deck canvas{max-height:150px}
+}
